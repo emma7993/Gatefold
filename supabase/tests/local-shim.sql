@@ -38,7 +38,7 @@ $$;
 grant usage on schema auth, extensions, public to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 
--- Supabase grants table privileges broadly and relies on RLS.
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- Mirror current hosted Supabase: new tables created by postgres only give
+-- anon/authenticated TRUNCATE, REFERENCES, TRIGGER (and MAINTAIN). Real
+-- SELECT/INSERT/UPDATE/DELETE must come from explicit grants in migrations.
+alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated, service_role;

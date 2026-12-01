@@ -101,6 +101,9 @@ const es = {
     network: 'Sin conexión. Revisa tu internet.',
     invalidEmail: 'Ese correo no parece válido.',
     invalidCode: 'Código incorrecto o vencido.',
+    profileTitle: 'No pudimos abrir tu perfil',
+    profileBody: 'Revisa tu conexión e intenta de nuevo.',
+    retry: 'Reintentar',
   },
 };
 

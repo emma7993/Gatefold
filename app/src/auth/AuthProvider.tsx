@@ -8,6 +8,7 @@ type AuthState = {
   ready: boolean;
   session: Session | null;
   profile: Profile | null;
+  profileError: string | null;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -18,14 +19,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const loadProfile = useCallback(async (userId: string | undefined) => {
     if (!userId) {
       setProfile(null);
+      setProfileError(null);
       return;
     }
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
-    setProfile(data ?? null);
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
+    if (error || !data) {
+      // Don't leave the app spinning forever: the root layout shows a retry screen.
+      setProfileError(error?.message ?? 'profile not found');
+      setProfile(null);
+      return;
+    }
+    setProfileError(null);
+    setProfile(data);
   }, []);
 
   useEffect(() => {
@@ -53,12 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ready,
       session,
       profile,
+      profileError,
       refreshProfile: () => loadProfile(session?.user.id),
       signOut: async () => {
         await supabase.auth.signOut();
       },
     }),
-    [ready, session, profile, loadProfile],
+    [ready, session, profile, profileError, loadProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

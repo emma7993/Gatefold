@@ -96,6 +96,9 @@ const en: Strings = {
     network: 'No connection. Check your internet.',
     invalidEmail: "That email doesn't look right.",
     invalidCode: 'Wrong or expired code.',
+    profileTitle: "We couldn't open your profile",
+    profileBody: 'Check your connection and try again.',
+    retry: 'Try again',
   },
 };
 

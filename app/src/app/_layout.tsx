@@ -4,12 +4,14 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { Gatefold } from '@/components/Gatefold';
-import { colors } from '@/theme';
+import { Button } from '@/components/ui';
+import { colors, space, type } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -40,14 +42,29 @@ export default function RootLayout() {
 }
 
 function RootStack() {
-  const { ready, session, profile } = useAuth();
+  const { t } = useTranslation();
+  const { ready, session, profile, profileError, refreshProfile, signOut } = useAuth();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
   const signedIn = Boolean(session);
-  const profileLoading = signedIn && !profile;
+  const profileLoading = signedIn && !profile && !profileError;
+
+  if (signedIn && profileError) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg }}>
+        <Gatefold size={56} />
+        <Text style={[type.title, { textAlign: 'center' }]}>{t('errors.profileTitle')}</Text>
+        <Text style={[type.small, { textAlign: 'center' }]}>{t('errors.profileBody')}</Text>
+        <View style={{ alignSelf: 'stretch', gap: space.sm, maxWidth: 420, width: '100%', marginHorizontal: 'auto' }}>
+          <Button label={t('errors.retry')} onPress={refreshProfile} />
+          <Button variant="ghost" label={t('settings.signOut')} onPress={signOut} />
+        </View>
+      </View>
+    );
+  }
 
   if (!ready || profileLoading) {
     return (
