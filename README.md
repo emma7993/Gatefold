@@ -6,7 +6,16 @@ El nombre viene de las portadas *gatefold*, las que se abren como un libro. El d
 
 ---
 
-## Cómo probarlo (sin cuentas de Apple ni Google)
+## Versión en línea
+
+**https://resilient-creponne-1e11fc.netlify.app**: ábrela en el teléfono y toca **"Probar como invitado"**.
+
+- Se publica sola: cada cambio en la rama `main` de GitHub hace que Netlify la vuelva a armar.
+- Netlify tiene configuradas tres variables: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` y `EXPO_PUBLIC_ENABLE_GUEST=1`.
+- La base de datos es el proyecto de Supabase `hxxtsanertauqktoumre`, con el modo invitado activado.
+- En el plan gratuito, el correo de acceso trae un **enlace** (no un código) y solo salen 2 por hora. Para la beta hay que conectar un SMTP propio (Resend) y así usar la plantilla con código.
+
+## Probarlo en tu computadora (sin cuentas de Apple ni Google)
 
 Todo corre en tu computadora y en tu teléfono. No necesitas crear ninguna cuenta: la base de datos corre localmente y el acceso es con correo y un código.
 
