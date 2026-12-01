@@ -1,0 +1,1505 @@
+-- Gatefold · instalación completa para el SQL Editor de Supabase
+-- Generado de supabase/migrations + seed.sql. Pégalo completo y presiona Run (una sola vez).
+
+
+-- ===== 20261201000100_base.sql =====
+-- Gatefold · 01 · extensions, enums and shared helpers
+
+create extension if not exists citext   with schema extensions;
+create extension if not exists pg_trgm  with schema extensions;
+create extension if not exists unaccent with schema extensions;
+
+-- unaccent() is STABLE, so it cannot be used in generated columns or indexes.
+-- This wrapper pins the dictionary and is safe to mark IMMUTABLE.
+create or replace function public.normalize_text(t text)
+returns text
+language sql immutable parallel safe
+set search_path = ''
+as $$
+  select lower(extensions.unaccent('extensions.unaccent'::regdictionary, coalesce(t, '')))
+$$;
+
+create or replace function public.slugify(t text)
+returns text
+language sql immutable parallel safe
+set search_path = ''
+as $$
+  select coalesce(
+    nullif(trim(both '-' from regexp_replace(public.normalize_text(t), '[^a-z0-9]+', '-', 'g')), ''),
+    'coleccion'
+  )
+$$;
+
+create or replace function public.touch_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+
+-- Enums ----------------------------------------------------------------------
+
+create type public.platform as enum
+  ('spotify', 'apple_music', 'amazon_music', 'youtube_music', 'deezer', 'tidal');
+
+create type public.album_primary_type as enum ('album', 'ep', 'single', 'broadcast', 'other');
+create type public.date_precision     as enum ('year', 'month', 'day');
+create type public.media_format       as enum ('vinyl', 'cd', 'cassette', 'digital', 'other');
+create type public.link_source        as enum ('musicbrainz', 'deezer_api', 'itunes_api', 'odesli', 'manual', 'search');
+create type public.listened_via       as enum ('streaming', 'vinyl', 'cd', 'cassette', 'other');
+create type public.visibility         as enum ('public', 'unlisted', 'private');
+create type public.shelf_status       as enum ('owned', 'wishlist');
+create type public.grade              as enum ('M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P');
+create type public.added_via          as enum ('search', 'barcode', 'photo', 'import');
+create type public.user_role          as enum ('user', 'curator', 'staff');
+create type public.report_target      as enum ('review', 'comment', 'collection', 'profile');
+create type public.report_status      as enum ('open', 'actioned', 'dismissed');
+
+create type public.activity_verb as enum
+  ('logged', 'created_collection', 'added_to_collection', 'added_to_shelf', 'added_to_wishlist', 'followed');
+
+create type public.notification_type as enum
+  ('follow', 'follow_request', 'follow_accepted', 'review_like', 'review_comment', 'collection_like');
+
+-- ===== 20261201000200_catalog.sql =====
+-- Gatefold · 02 · music catalog (shared; written only by Edge Functions / service role)
+--
+-- album   = MusicBrainz release group (the work: ratings, reviews, collections)
+-- release = MusicBrainz/Discogs release (a concrete edition: the shelf)
+
+create table public.artists (
+  id              uuid primary key default gen_random_uuid(),
+  mbid            uuid unique,
+  discogs_id      integer unique,
+  name            text not null,
+  sort_name       text,
+  disambiguation  text,
+  image_url       text,
+  last_synced_at  timestamptz,
+  created_at      timestamptz not null default now()
+);
+
+create table public.albums (
+  id                      uuid primary key default gen_random_uuid(),
+  mbid                    uuid unique,
+  discogs_master_id       integer unique,
+  title                   text not null,
+  artist_credit           text not null,
+  primary_type            public.album_primary_type not null default 'album',
+  secondary_types         text[] not null default '{}',
+  release_date            date,
+  release_date_precision  public.date_precision,
+  cover_url               text,
+  cover_thumb_url         text,
+  genres                  text[] not null default '{}',
+  canonical_release_id    uuid,  -- FK added after releases exists
+  tracklist               jsonb not null default '[]'::jsonb,
+  search_text             text generated always as
+                            (public.normalize_text(title || ' ' || artist_credit)) stored,
+  last_synced_at          timestamptz,
+  created_at              timestamptz not null default now()
+);
+
+create index albums_search_trgm on public.albums using gin (search_text extensions.gin_trgm_ops);
+create index albums_release_date on public.albums (release_date desc nulls last);
+
+create table public.album_artists (
+  album_id     uuid not null references public.albums on delete cascade,
+  artist_id    uuid not null references public.artists on delete cascade,
+  position     smallint not null default 0,
+  join_phrase  text not null default '',
+  primary key (album_id, position)
+);
+create index album_artists_artist on public.album_artists (artist_id);
+
+create table public.releases (
+  id                  uuid primary key default gen_random_uuid(),
+  album_id            uuid not null references public.albums on delete cascade,
+  mbid                uuid unique,
+  discogs_release_id  integer unique,
+  title               text,
+  format              public.media_format not null default 'other',
+  format_detail       text,
+  variant             text,
+  country             text,
+  label               text,
+  catalog_number      text,
+  barcode             text,
+  release_date        date,
+  last_synced_at      timestamptz,
+  created_at          timestamptz not null default now()
+);
+create index releases_album   on public.releases (album_id);
+create index releases_barcode on public.releases (barcode) where barcode is not null;
+
+alter table public.albums
+  add constraint albums_canonical_release_fk
+  foreign key (canonical_release_id) references public.releases on delete set null;
+
+create table public.album_links (
+  album_id            uuid not null references public.albums on delete cascade,
+  platform            public.platform not null,
+  url                 text not null check (url ~ '^https://'),
+  external_id         text,
+  source              public.link_source not null,
+  is_search_fallback  boolean not null default false,
+  checked_at          timestamptz not null default now(),
+  primary key (album_id, platform)
+);
+
+create table public.album_stats (
+  album_id          uuid primary key references public.albums on delete cascade,
+  ratings_count     integer not null default 0,
+  ratings_sum       integer not null default 0,
+  ratings_hist      integer[] not null default array[0,0,0,0,0,0,0,0,0,0],
+  listens_count     integer not null default 0,
+  reviews_count     integer not null default 0,
+  collectors_count  integer not null default 0,
+  updated_at        timestamptz not null default now()
+);
+
+-- Average on the 0.5–5 scale, rounded to 2 decimals (null if no ratings).
+create or replace function public.album_average(s public.album_stats)
+returns numeric
+language sql immutable
+set search_path = ''
+as $$
+  select case when s.ratings_count = 0 then null
+              else round(s.ratings_sum::numeric / s.ratings_count / 2, 2) end
+$$;
+
+create or replace function public.create_album_stats()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  insert into public.album_stats (album_id) values (new.id) on conflict do nothing;
+  return new;
+end $$;
+
+create trigger albums_create_stats
+after insert on public.albums
+for each row execute function public.create_album_stats();
+
+-- Local search over cached albums (accent/case-insensitive, typo-tolerant).
+-- word_similarity matches the query against the closest substring of
+-- "title + artist", so "lovles" finds "Loveless My Bloody Valentine".
+create or replace function public.search_albums(q text, max_results integer default 20)
+returns setof public.albums
+language sql stable
+set search_path = ''
+set pg_trgm.word_similarity_threshold = 0.4
+as $$
+  select a.*
+  from public.albums a
+  where public.normalize_text(q) operator(extensions.<%) a.search_text
+  order by extensions.word_similarity(public.normalize_text(q), a.search_text) desc,
+           a.release_date desc nulls last
+  limit least(greatest(max_results, 1), 50)
+$$;
+
+-- RLS: everyone reads, only service_role (bypasses RLS) writes.
+alter table public.artists       enable row level security;
+alter table public.albums        enable row level security;
+alter table public.album_artists enable row level security;
+alter table public.releases      enable row level security;
+alter table public.album_links   enable row level security;
+alter table public.album_stats   enable row level security;
+
+create policy "catalog readable" on public.artists       for select using (true);
+create policy "catalog readable" on public.albums        for select using (true);
+create policy "catalog readable" on public.album_artists for select using (true);
+create policy "catalog readable" on public.releases      for select using (true);
+create policy "catalog readable" on public.album_links   for select using (true);
+create policy "catalog readable" on public.album_stats   for select using (true);
+
+-- ===== 20261201000300_profiles_social.sql =====
+-- Gatefold · 03 · profiles, private accounts, follows, blocks, reports, Top 4
+
+create or replace function public.is_reserved_username(name text)
+returns boolean
+language sql immutable
+set search_path = ''
+as $$
+  select lower(name) = any (array[
+    'admin','administrador','api','app','album','albums','artist','artista','auth','gatefold','gate-fold','bside','b-side',
+    'coleccion','colecciones','collection','collections','estante','shelf','feed','help','ayuda',
+    'login','logout','me','yo','new','nuevo','notifications','review','resena','search','buscar',
+    'settings','ajustes','soporte','support','staff','u','user','usuario','www','web','root'
+  ])
+$$;
+
+create table public.profiles (
+  id                  uuid primary key references auth.users on delete cascade,
+  username            extensions.citext unique
+                        check (username::text ~ '^[a-z0-9_.]{3,20}$'
+                               and not public.is_reserved_username(username::text)),
+  display_name        text check (char_length(display_name) <= 50),
+  bio                 text check (char_length(bio) <= 300),
+  avatar_url          text,
+  location            text check (char_length(location) <= 60),
+  preferred_platform  public.platform,
+  is_private          boolean not null default false,
+  shelf_public        boolean not null default true,
+  role                public.user_role not null default 'user',
+  locale              text not null default 'es-MX',
+  followers_count     integer not null default 0,
+  following_count     integer not null default 0,
+  onboarded_at        timestamptz,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+
+create trigger profiles_touch before update on public.profiles
+for each row execute function public.touch_updated_at();
+
+create or replace function public.lowercase_username()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.username is not null then
+    new.username := lower(new.username::text);
+  end if;
+  return new;
+end $$;
+
+create trigger profiles_lowercase_username before insert or update of username on public.profiles
+for each row execute function public.lowercase_username();
+
+-- Every new auth user gets an (unfinished) profile. The app sends them to
+-- onboarding until username is set.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, display_name)
+  values (
+    new.id,
+    left(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'), 50)
+  );
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_user();
+
+-- Social graph -----------------------------------------------------------------
+
+create table public.follows (
+  follower_id  uuid not null references public.profiles on delete cascade,
+  followee_id  uuid not null references public.profiles on delete cascade,
+  created_at   timestamptz not null default now(),
+  primary key (follower_id, followee_id),
+  check (follower_id <> followee_id)
+);
+create index follows_followee on public.follows (followee_id, created_at desc);
+
+create table public.follow_requests (
+  requester_id  uuid not null references public.profiles on delete cascade,
+  target_id     uuid not null references public.profiles on delete cascade,
+  created_at    timestamptz not null default now(),
+  primary key (requester_id, target_id),
+  check (requester_id <> target_id)
+);
+create index follow_requests_target on public.follow_requests (target_id, created_at desc);
+
+create table public.blocks (
+  blocker_id  uuid not null references public.profiles on delete cascade,
+  blocked_id  uuid not null references public.profiles on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+create index blocks_blocked on public.blocks (blocked_id);
+
+create table public.reports (
+  id           uuid primary key default gen_random_uuid(),
+  reporter_id  uuid not null references public.profiles on delete cascade default auth.uid(),
+  target_type  public.report_target not null,
+  target_id    uuid not null,
+  reason       text not null check (char_length(reason) between 1 and 1000),
+  status       public.report_status not null default 'open',
+  created_at   timestamptz not null default now()
+);
+
+create table public.profile_favorites (
+  user_id   uuid not null references public.profiles on delete cascade,
+  position  smallint not null check (position between 1 and 4),
+  album_id  uuid not null references public.albums on delete cascade,
+  primary key (user_id, position),
+  unique (user_id, album_id)
+);
+
+-- Visibility helpers (security definer: they read follows/blocks without RLS).
+
+create or replace function public.is_blocked_between(a uuid, b uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select a is not null and b is not null and exists (
+    select 1 from public.blocks
+    where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a)
+  )
+$$;
+
+-- Can the current viewer see the CONTENT (diary, reviews, collections, shelf,
+-- Top 4) of `owner`? Profile headers are visible to anyone not blocked.
+create or replace function public.can_see_user(owner uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select
+    owner = auth.uid()
+    or (
+      not public.is_blocked_between(auth.uid(), owner)
+      and (
+        not coalesce((select p.is_private from public.profiles p where p.id = owner), false)
+        or exists (select 1 from public.follows f
+                   where f.follower_id = auth.uid() and f.followee_id = owner)
+      )
+    )
+$$;
+
+-- Counters ---------------------------------------------------------------------
+
+create or replace function public.follows_counters()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.profiles set followers_count = followers_count + 1 where id = new.followee_id;
+    update public.profiles set following_count = following_count + 1 where id = new.follower_id;
+  else
+    update public.profiles set followers_count = greatest(followers_count - 1, 0) where id = old.followee_id;
+    update public.profiles set following_count = greatest(following_count - 1, 0) where id = old.follower_id;
+  end if;
+  return null;
+end $$;
+
+create trigger follows_counters after insert or delete on public.follows
+for each row execute function public.follows_counters();
+
+-- Going public accepts every pending request.
+create or replace function public.accept_requests_when_public()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if old.is_private and not new.is_private then
+    insert into public.follows (follower_id, followee_id)
+    select requester_id, target_id from public.follow_requests where target_id = new.id
+    on conflict do nothing;
+    delete from public.follow_requests where target_id = new.id;
+  end if;
+  return null;
+end $$;
+
+create trigger profiles_went_public after update of is_private on public.profiles
+for each row execute function public.accept_requests_when_public();
+
+-- Blocking cuts every tie in both directions.
+create or replace function public.apply_block()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  delete from public.follows
+   where (follower_id = new.blocker_id and followee_id = new.blocked_id)
+      or (follower_id = new.blocked_id and followee_id = new.blocker_id);
+  delete from public.follow_requests
+   where (requester_id = new.blocker_id and target_id = new.blocked_id)
+      or (requester_id = new.blocked_id and target_id = new.blocker_id);
+  return null;
+end $$;
+
+create trigger blocks_apply after insert on public.blocks
+for each row execute function public.apply_block();
+
+-- RPCs -------------------------------------------------------------------------
+
+create or replace function public.is_username_available(name text)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select lower(name) ~ '^[a-z0-9_.]{3,20}$'
+     and not public.is_reserved_username(name)
+     and not exists (select 1 from public.profiles where username = lower(name)::extensions.citext)
+$$;
+
+-- Follow someone. Returns 'following' or 'requested'.
+create or replace function public.follow_user(target uuid)
+returns text
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  target_private boolean;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  if me = target then raise exception 'cannot follow yourself' using errcode = '22023'; end if;
+  if public.is_blocked_between(me, target) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  select is_private into target_private from public.profiles where id = target;
+  if not found then raise exception 'profile not found' using errcode = 'P0002'; end if;
+
+  if exists (select 1 from public.follows where follower_id = me and followee_id = target) then
+    return 'following';
+  end if;
+
+  if target_private then
+    insert into public.follow_requests (requester_id, target_id) values (me, target)
+    on conflict do nothing;
+    return 'requested';
+  end if;
+
+  insert into public.follows (follower_id, followee_id) values (me, target);
+  return 'following';
+end $$;
+
+-- respond_follow_request(): see migration 07 (it also sends a notification).
+
+-- Replace the whole Top 4 at once (order = position).
+create or replace function public.set_favorites(album_ids uuid[])
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  if coalesce(array_length(album_ids, 1), 0) > 4 then
+    raise exception 'Top 4 admits at most 4 albums' using errcode = '22023';
+  end if;
+  delete from public.profile_favorites where user_id = auth.uid();
+  insert into public.profile_favorites (user_id, position, album_id)
+  select auth.uid(), ord::smallint, id
+  from unnest(album_ids) with ordinality as t(id, ord);
+end $$;
+
+-- RLS --------------------------------------------------------------------------
+
+alter table public.profiles          enable row level security;
+alter table public.follows           enable row level security;
+alter table public.follow_requests   enable row level security;
+alter table public.blocks            enable row level security;
+alter table public.reports           enable row level security;
+alter table public.profile_favorites enable row level security;
+
+create policy "profiles: visible unless blocked" on public.profiles
+  for select using (not public.is_blocked_between(auth.uid(), id));
+create policy "profiles: owner updates" on public.profiles
+  for update using (id = auth.uid()) with check (id = auth.uid());
+
+-- Users can only touch their own editable columns (not role or counters).
+revoke update on public.profiles from anon, authenticated;
+grant update (username, display_name, bio, avatar_url, location, preferred_platform,
+              is_private, shelf_public, locale, onboarded_at)
+  on public.profiles to authenticated;
+
+create policy "follows: visible" on public.follows
+  for select using (
+    follower_id = auth.uid() or followee_id = auth.uid()
+    or (public.can_see_user(follower_id) and public.can_see_user(followee_id))
+  );
+-- Inserts go through follow_user(); deleting = unfollow or remove a follower.
+create policy "follows: unfollow or remove follower" on public.follows
+  for delete using (follower_id = auth.uid() or followee_id = auth.uid());
+
+create policy "follow_requests: parties see" on public.follow_requests
+  for select using (requester_id = auth.uid() or target_id = auth.uid());
+create policy "follow_requests: cancel or reject" on public.follow_requests
+  for delete using (requester_id = auth.uid() or target_id = auth.uid());
+
+create policy "blocks: own" on public.blocks
+  for select using (blocker_id = auth.uid());
+create policy "blocks: create own" on public.blocks
+  for insert with check (blocker_id = auth.uid());
+create policy "blocks: remove own" on public.blocks
+  for delete using (blocker_id = auth.uid());
+
+create policy "reports: create own" on public.reports
+  for insert with check (reporter_id = auth.uid());
+create policy "reports: see own" on public.reports
+  for select using (reporter_id = auth.uid());
+revoke update, delete on public.reports from anon, authenticated;
+
+create policy "favorites: visible" on public.profile_favorites
+  for select using (public.can_see_user(user_id));
+create policy "favorites: owner writes" on public.profile_favorites
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+
+-- ===== 20261201000400_diary.sql =====
+-- Gatefold · 04 · ratings, diary (listens), reviews, likes, comments
+--
+-- Rating values are integers 1..10 (half stars): 7 = 3.5 stars.
+
+create table public.ratings (
+  user_id     uuid not null references public.profiles on delete cascade default auth.uid(),
+  album_id    uuid not null references public.albums on delete cascade,
+  value       smallint not null check (value between 1 and 10),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, album_id)
+);
+create index ratings_album on public.ratings (album_id);
+
+create trigger ratings_touch before update on public.ratings
+for each row execute function public.touch_updated_at();
+
+create table public.listens (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references public.profiles on delete cascade default auth.uid(),
+  album_id      uuid not null references public.albums on delete cascade,
+  listened_on   date not null default current_date,
+  is_relisten   boolean not null default false,
+  rating        smallint check (rating between 1 and 10),
+  listened_via  public.listened_via,
+  tags          text[] not null default '{}'
+                  check (cardinality(tags) <= 10),
+  created_at    timestamptz not null default now()
+);
+create index listens_user_date on public.listens (user_id, listened_on desc, created_at desc);
+create index listens_album on public.listens (album_id);
+
+create table public.reviews (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references public.profiles on delete cascade default auth.uid(),
+  album_id        uuid not null references public.albums on delete cascade,
+  listen_id       uuid unique references public.listens on delete set null,
+  body            text not null check (char_length(body) between 1 and 10000),
+  likes_count     integer not null default 0,
+  comments_count  integer not null default 0,
+  created_at      timestamptz not null default now(),
+  edited_at       timestamptz
+);
+create index reviews_album_popular on public.reviews (album_id, likes_count desc, created_at desc);
+create index reviews_user on public.reviews (user_id, created_at desc);
+
+create table public.review_likes (
+  user_id     uuid not null references public.profiles on delete cascade default auth.uid(),
+  review_id   uuid not null references public.reviews on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (user_id, review_id)
+);
+create index review_likes_review on public.review_likes (review_id);
+
+create table public.review_comments (
+  id          uuid primary key default gen_random_uuid(),
+  review_id   uuid not null references public.reviews on delete cascade,
+  user_id     uuid not null references public.profiles on delete cascade default auth.uid(),
+  body        text not null check (char_length(body) between 1 and 2000),
+  created_at  timestamptz not null default now()
+);
+create index review_comments_review on public.review_comments (review_id, created_at);
+
+-- Integrity: a review's listen must belong to the same user and album.
+create or replace function public.check_review_listen()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.listen_id is not null and not exists (
+    select 1 from public.listens l
+    where l.id = new.listen_id and l.user_id = new.user_id and l.album_id = new.album_id
+  ) then
+    raise exception 'listen does not match review' using errcode = '23514';
+  end if;
+  if tg_op = 'UPDATE' and new.body is distinct from old.body then
+    new.edited_at := now();
+  end if;
+  return new;
+end $$;
+
+create trigger reviews_check_listen before insert or update on public.reviews
+for each row execute function public.check_review_listen();
+
+-- album_stats maintenance ------------------------------------------------------
+
+create or replace function public.ratings_stats()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') then
+    update public.album_stats
+       set ratings_count = ratings_count - 1,
+           ratings_sum   = ratings_sum - old.value,
+           ratings_hist[old.value] = ratings_hist[old.value] - 1,
+           updated_at    = now()
+     where album_id = old.album_id;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    insert into public.album_stats (album_id) values (new.album_id) on conflict do nothing;
+    update public.album_stats
+       set ratings_count = ratings_count + 1,
+           ratings_sum   = ratings_sum + new.value,
+           ratings_hist[new.value] = ratings_hist[new.value] + 1,
+           updated_at    = now()
+     where album_id = new.album_id;
+  end if;
+  return null;
+end $$;
+
+create trigger ratings_stats after insert or update of value or delete on public.ratings
+for each row execute function public.ratings_stats();
+
+create or replace function public.count_stats()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  delta integer := case when tg_op = 'INSERT' then 1 else -1 end;
+  album uuid := case when tg_op = 'INSERT' then new.album_id else old.album_id end;
+begin
+  if tg_table_name = 'listens' then
+    update public.album_stats set listens_count = greatest(listens_count + delta, 0), updated_at = now()
+     where album_id = album;
+  elsif tg_table_name = 'reviews' then
+    update public.album_stats set reviews_count = greatest(reviews_count + delta, 0), updated_at = now()
+     where album_id = album;
+  end if;
+  return null;
+end $$;
+
+create trigger listens_stats after insert or delete on public.listens
+for each row execute function public.count_stats();
+create trigger reviews_stats after insert or delete on public.reviews
+for each row execute function public.count_stats();
+
+create or replace function public.review_counters()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  delta integer := case when tg_op = 'INSERT' then 1 else -1 end;
+  rid uuid := case when tg_op = 'INSERT' then new.review_id else old.review_id end;
+begin
+  if tg_table_name = 'review_likes' then
+    update public.reviews set likes_count = greatest(likes_count + delta, 0) where id = rid;
+  else
+    update public.reviews set comments_count = greatest(comments_count + delta, 0) where id = rid;
+  end if;
+  return null;
+end $$;
+
+create trigger review_likes_count after insert or delete on public.review_likes
+for each row execute function public.review_counters();
+create trigger review_comments_count after insert or delete on public.review_comments
+for each row execute function public.review_counters();
+
+-- The "Registrar" sheet: one call logs the listen, updates the current rating
+-- and (optionally) attaches a review. Runs with the caller's permissions.
+create or replace function public.log_listen(
+  p_album_id      uuid,
+  p_listened_on   date default current_date,
+  p_is_relisten   boolean default null,
+  p_rating        smallint default null,
+  p_listened_via  public.listened_via default null,
+  p_tags          text[] default '{}',
+  p_review        text default null
+)
+returns public.listens
+language plpgsql
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  result public.listens;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+
+  insert into public.listens (user_id, album_id, listened_on, is_relisten, rating, listened_via, tags)
+  values (
+    me, p_album_id, coalesce(p_listened_on, current_date),
+    coalesce(p_is_relisten,
+             exists (select 1 from public.listens where user_id = me and album_id = p_album_id)),
+    p_rating, p_listened_via,
+    coalesce((select array_agg(distinct lower(trim(t))) from unnest(p_tags) t where trim(t) <> ''), '{}')
+  )
+  returning * into result;
+
+  if p_rating is not null then
+    insert into public.ratings (user_id, album_id, value) values (me, p_album_id, p_rating)
+    on conflict (user_id, album_id) do update set value = excluded.value;
+  end if;
+
+  if nullif(trim(p_review), '') is not null then
+    insert into public.reviews (user_id, album_id, listen_id, body)
+    values (me, p_album_id, result.id, trim(p_review));
+  end if;
+
+  return result;
+end $$;
+
+-- RLS --------------------------------------------------------------------------
+
+alter table public.ratings         enable row level security;
+alter table public.listens         enable row level security;
+alter table public.reviews         enable row level security;
+alter table public.review_likes    enable row level security;
+alter table public.review_comments enable row level security;
+
+create policy "ratings: visible" on public.ratings
+  for select using (public.can_see_user(user_id));
+create policy "ratings: owner writes" on public.ratings
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "listens: visible" on public.listens
+  for select using (public.can_see_user(user_id));
+create policy "listens: owner writes" on public.listens
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "reviews: visible" on public.reviews
+  for select using (public.can_see_user(user_id));
+create policy "reviews: owner writes" on public.reviews
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke update on public.reviews from anon, authenticated;
+grant update (body) on public.reviews to authenticated;
+
+create policy "review_likes: visible" on public.review_likes
+  for select using (exists (select 1 from public.reviews r where r.id = review_id));
+create policy "review_likes: like what you can see" on public.review_likes
+  for insert with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.reviews r
+                where r.id = review_id and not public.is_blocked_between(auth.uid(), r.user_id))
+  );
+create policy "review_likes: unlike" on public.review_likes
+  for delete using (user_id = auth.uid());
+
+create policy "review_comments: visible" on public.review_comments
+  for select using (
+    exists (select 1 from public.reviews r where r.id = review_id)
+    and not public.is_blocked_between(auth.uid(), user_id)
+  );
+create policy "review_comments: comment what you can see" on public.review_comments
+  for insert with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.reviews r
+                where r.id = review_id and not public.is_blocked_between(auth.uid(), r.user_id))
+  );
+-- Authors delete their comments; review owners can delete comments on their review.
+create policy "review_comments: delete" on public.review_comments
+  for delete using (
+    user_id = auth.uid()
+    or exists (select 1 from public.reviews r where r.id = review_id and r.user_id = auth.uid())
+  );
+revoke update on public.review_comments from anon, authenticated;
+
+-- ===== 20261201000500_collections.sql =====
+-- Gatefold · 05 · Colecciones: user-curated groups of full albums
+-- (formerly "carpetas" in the proposal). The physical collection is the
+-- "estante" (shelf), see migration 06.
+
+create table public.collections (
+  id           uuid primary key default gen_random_uuid(),
+  owner_id     uuid not null references public.profiles on delete cascade default auth.uid(),
+  title        text not null check (char_length(title) between 1 and 100),
+  slug         text not null,
+  description  text check (char_length(description) <= 2000),
+  visibility   public.visibility not null default 'public',
+  is_ranked    boolean not null default false,
+  items_count  integer not null default 0,
+  likes_count  integer not null default 0,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  unique (owner_id, slug)
+);
+create index collections_owner on public.collections (owner_id, updated_at desc);
+
+create trigger collections_touch before update on public.collections
+for each row execute function public.touch_updated_at();
+
+-- slug from title, unique per owner: "shoegaze-esencial", "shoegaze-esencial-2"…
+create or replace function public.collections_set_slug()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  base text;
+  candidate text;
+  n integer := 1;
+begin
+  if tg_op = 'UPDATE' and new.title = old.title then
+    return new;
+  end if;
+  base := left(public.slugify(new.title), 60);
+  candidate := base;
+  while exists (select 1 from public.collections
+                where owner_id = new.owner_id and slug = candidate and id <> new.id) loop
+    n := n + 1;
+    candidate := base || '-' || n;
+  end loop;
+  new.slug := candidate;
+  return new;
+end $$;
+
+create trigger collections_slug before insert or update of title on public.collections
+for each row execute function public.collections_set_slug();
+
+create table public.collection_albums (
+  id             uuid primary key default gen_random_uuid(),
+  collection_id  uuid not null references public.collections on delete cascade,
+  album_id       uuid not null references public.albums on delete cascade,
+  -- fractional index ("a0", "a0V"…) generated client-side; moving one album
+  -- rewrites one row. Sort by (position, id).
+  position       text collate "C" not null,
+  note           text check (char_length(note) <= 1000),
+  added_by       uuid references public.profiles on delete set null default auth.uid(),
+  created_at     timestamptz not null default now(),
+  unique (collection_id, album_id)
+);
+create index collection_albums_order on public.collection_albums (collection_id, position, id);
+create index collection_albums_album on public.collection_albums (album_id);
+
+create table public.collection_likes (
+  user_id        uuid not null references public.profiles on delete cascade default auth.uid(),
+  collection_id  uuid not null references public.collections on delete cascade,
+  created_at     timestamptz not null default now(),
+  primary key (user_id, collection_id)
+);
+create index collection_likes_collection on public.collection_likes (collection_id);
+
+create or replace function public.collection_counters()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  delta integer := case when tg_op = 'INSERT' then 1 else -1 end;
+  cid uuid := case when tg_op = 'INSERT' then new.collection_id else old.collection_id end;
+begin
+  if tg_table_name = 'collection_albums' then
+    update public.collections set items_count = greatest(items_count + delta, 0), updated_at = now()
+     where id = cid;
+  else
+    update public.collections set likes_count = greatest(likes_count + delta, 0) where id = cid;
+  end if;
+  return null;
+end $$;
+
+create trigger collection_albums_count after insert or delete on public.collection_albums
+for each row execute function public.collection_counters();
+create trigger collection_likes_count after insert or delete on public.collection_likes
+for each row execute function public.collection_counters();
+
+-- Readable collection = owner, or (public/unlisted and owner's content visible).
+-- "unlisted" is excluded from profile listings by the app, but readable by link.
+create or replace function public.can_read_collection(c uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.collections x
+    where x.id = c
+      and (x.owner_id = auth.uid()
+           or (x.visibility <> 'private' and public.can_see_user(x.owner_id)))
+  )
+$$;
+
+alter table public.collections       enable row level security;
+alter table public.collection_albums enable row level security;
+alter table public.collection_likes  enable row level security;
+
+create policy "collections: readable" on public.collections
+  for select using (public.can_read_collection(id));
+create policy "collections: owner writes" on public.collections
+  for all using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+revoke update on public.collections from anon, authenticated;
+grant update (title, description, visibility, is_ranked) on public.collections to authenticated;
+
+create policy "collection_albums: readable" on public.collection_albums
+  for select using (public.can_read_collection(collection_id));
+create policy "collection_albums: owner writes" on public.collection_albums
+  for all using (exists (select 1 from public.collections c
+                         where c.id = collection_id and c.owner_id = auth.uid()))
+  with check (exists (select 1 from public.collections c
+                      where c.id = collection_id and c.owner_id = auth.uid()));
+
+create policy "collection_likes: visible" on public.collection_likes
+  for select using (public.can_read_collection(collection_id));
+create policy "collection_likes: like readable" on public.collection_likes
+  for insert with check (user_id = auth.uid() and public.can_read_collection(collection_id));
+create policy "collection_likes: unlike" on public.collection_likes
+  for delete using (user_id = auth.uid());
+
+-- ===== 20261201000600_shelf.sql =====
+-- Gatefold · 06 · Estante: the user's physical (and digital) copies + wishlist
+
+create table public.shelf_items (
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null references public.profiles on delete cascade default auth.uid(),
+  album_id          uuid not null references public.albums on delete cascade,
+  release_id        uuid references public.releases on delete set null,
+  status            public.shelf_status not null default 'owned',
+  format            public.media_format not null,
+  edition_note      text check (char_length(edition_note) <= 300),
+  media_condition   public.grade,
+  sleeve_condition  public.grade,
+  notes             text check (char_length(notes) <= 2000),
+  added_via         public.added_via not null default 'search',
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+create index shelf_items_user on public.shelf_items (user_id, status, created_at desc);
+create index shelf_items_album on public.shelf_items (album_id) where status = 'owned';
+
+create trigger shelf_items_touch before update on public.shelf_items
+for each row execute function public.touch_updated_at();
+
+-- A release, when given, must be an edition of the same album.
+create or replace function public.check_shelf_release()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.release_id is not null and not exists (
+    select 1 from public.releases r where r.id = new.release_id and r.album_id = new.album_id
+  ) then
+    raise exception 'release does not belong to album' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+create trigger shelf_items_check before insert or update of release_id, album_id on public.shelf_items
+for each row execute function public.check_shelf_release();
+
+-- Private purchase data: separate table so RLS can hide it completely.
+create table public.shelf_items_private (
+  item_id          uuid primary key references public.shelf_items on delete cascade,
+  user_id          uuid not null references public.profiles on delete cascade default auth.uid(),
+  purchased_on     date,
+  purchased_where  text check (char_length(purchased_where) <= 200),
+  price_paid       numeric(10, 2) check (price_paid >= 0),
+  currency         char(3) not null default 'MXN',
+  private_notes    text check (char_length(private_notes) <= 2000)
+);
+
+create or replace function public.check_shelf_private_owner()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.shelf_items s where s.id = new.item_id and s.user_id = new.user_id) then
+    raise exception 'item does not belong to user' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+create trigger shelf_items_private_check before insert or update on public.shelf_items_private
+for each row execute function public.check_shelf_private_owner();
+
+-- "Lo tienen N personas" = distinct users owning at least one copy.
+create or replace function public.shelf_collectors()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  albums uuid[];
+begin
+  albums := array_remove(array[
+    case when tg_op <> 'INSERT' then old.album_id end,
+    case when tg_op <> 'DELETE' then new.album_id end
+  ], null);
+  update public.album_stats s
+     set collectors_count = (select count(distinct user_id) from public.shelf_items i
+                             where i.album_id = s.album_id and i.status = 'owned'),
+         updated_at = now()
+   where s.album_id = any (albums);
+  return null;
+end $$;
+
+create trigger shelf_items_collectors after insert or update of status, album_id or delete on public.shelf_items
+for each row execute function public.shelf_collectors();
+
+create or replace function public.can_see_shelf(owner uuid)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select owner = auth.uid()
+      or (public.can_see_user(owner)
+          and coalesce((select shelf_public from public.profiles where id = owner), false))
+$$;
+
+alter table public.shelf_items         enable row level security;
+alter table public.shelf_items_private enable row level security;
+
+create policy "shelf: visible" on public.shelf_items
+  for select using (public.can_see_shelf(user_id));
+create policy "shelf: owner writes" on public.shelf_items
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create policy "shelf private: owner only" on public.shelf_items_private
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.shelf_items_private from anon;
+
+-- ===== 20261201000700_activity_notifications.sql =====
+-- Gatefold · 07 · activity feed, notifications, push tokens
+-- Activities and notifications are written ONLY by triggers (security definer).
+
+create table public.activities (
+  id              bigint generated always as identity primary key,
+  actor_id        uuid not null references public.profiles on delete cascade,
+  verb            public.activity_verb not null,
+  album_id        uuid references public.albums on delete cascade,
+  subject_id      uuid not null,         -- listen / review / shelf item / collection / profile
+  target_user_id  uuid references public.profiles on delete cascade,
+  meta            jsonb not null default '{}'::jsonb,
+  is_public       boolean not null default true,
+  created_at      timestamptz not null default now()
+);
+create index activities_actor on public.activities (actor_id, created_at desc, id desc);
+create index activities_subject on public.activities (subject_id);
+
+create table public.notifications (
+  id            bigint generated always as identity primary key,
+  recipient_id  uuid not null references public.profiles on delete cascade,
+  actor_id      uuid not null references public.profiles on delete cascade,
+  type          public.notification_type not null,
+  subject_id    uuid,
+  read_at       timestamptz,
+  created_at    timestamptz not null default now()
+);
+create index notifications_recipient on public.notifications (recipient_id, created_at desc);
+
+create table public.push_tokens (
+  token       text primary key,
+  user_id     uuid not null references public.profiles on delete cascade default auth.uid(),
+  platform    text not null check (platform in ('ios', 'android', 'web')),
+  updated_at  timestamptz not null default now()
+);
+create index push_tokens_user on public.push_tokens (user_id);
+
+-- Helpers ----------------------------------------------------------------------
+
+create or replace function public.notify(recipient uuid, actor uuid, kind public.notification_type, subject uuid)
+returns void
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if recipient is null or recipient = actor or public.is_blocked_between(recipient, actor) then
+    return;
+  end if;
+  insert into public.notifications (recipient_id, actor_id, type, subject_id)
+  values (recipient, actor, kind, subject);
+end $$;
+revoke execute on function public.notify(uuid, uuid, public.notification_type, uuid) from public, anon, authenticated;
+
+create or replace function public.excerpt(t text)
+returns text
+language sql immutable
+set search_path = ''
+as $$
+  select case when char_length(t) > 280 then left(t, 277) || '…' else t end
+$$;
+
+-- Diary → feed -----------------------------------------------------------------
+
+create or replace function public.activity_from_listen()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.activities (actor_id, verb, album_id, subject_id, meta)
+    values (new.user_id, 'logged', new.album_id, new.id,
+            jsonb_strip_nulls(jsonb_build_object(
+              'rating', new.rating, 'is_relisten', new.is_relisten,
+              'listened_via', new.listened_via, 'listened_on', new.listened_on)));
+  elsif tg_op = 'UPDATE' then
+    update public.activities
+       set meta = (meta - 'rating' - 'is_relisten' - 'listened_via' - 'listened_on')
+                  || jsonb_strip_nulls(jsonb_build_object(
+                       'rating', new.rating, 'is_relisten', new.is_relisten,
+                       'listened_via', new.listened_via, 'listened_on', new.listened_on))
+     where subject_id = new.id and verb = 'logged';
+  else
+    delete from public.activities where subject_id = old.id;
+  end if;
+  return null;
+end $$;
+
+create trigger listens_activity after insert or update or delete on public.listens
+for each row execute function public.activity_from_listen();
+
+-- A review rides on its listen's activity ("escuchó, calificó y reseñó").
+-- A review without a listen gets its own 'logged' activity.
+create or replace function public.activity_from_review()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' then
+    delete from public.activities where subject_id = old.id;
+    if old.listen_id is not null then
+      update public.activities set meta = meta - 'review_id' - 'excerpt'
+       where subject_id = old.listen_id and verb = 'logged';
+    end if;
+    return null;
+  end if;
+
+  if new.listen_id is not null then
+    update public.activities
+       set meta = meta || jsonb_build_object('review_id', new.id, 'excerpt', public.excerpt(new.body))
+     where subject_id = new.listen_id and verb = 'logged';
+  elsif tg_op = 'INSERT' then
+    insert into public.activities (actor_id, verb, album_id, subject_id, meta)
+    values (new.user_id, 'logged', new.album_id, new.id,
+            jsonb_build_object('review_id', new.id, 'excerpt', public.excerpt(new.body)));
+  else
+    update public.activities set meta = meta || jsonb_build_object('excerpt', public.excerpt(new.body))
+     where subject_id = new.id;
+  end if;
+  return null;
+end $$;
+
+create trigger reviews_activity after insert or update of body or delete on public.reviews
+for each row execute function public.activity_from_review();
+
+-- Shelf → feed -----------------------------------------------------------------
+
+create or replace function public.activity_from_shelf()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' then
+    delete from public.activities where subject_id = old.id;
+  elsif tg_op = 'INSERT' then
+    insert into public.activities (actor_id, verb, album_id, subject_id, meta, is_public)
+    values (new.user_id,
+            case new.status when 'owned' then 'added_to_shelf'::public.activity_verb
+                            else 'added_to_wishlist'::public.activity_verb end,
+            new.album_id, new.id, jsonb_build_object('format', new.format),
+            coalesce((select shelf_public from public.profiles where id = new.user_id), false));
+  elsif new.status <> old.status and new.status = 'owned' then
+    -- moved from wishlist to owned: "¡lo consiguió!"
+    update public.activities set verb = 'added_to_shelf', created_at = now()
+     where subject_id = new.id;
+  end if;
+  return null;
+end $$;
+
+create trigger shelf_activity after insert or update of status or delete on public.shelf_items
+for each row execute function public.activity_from_shelf();
+
+create or replace function public.shelf_visibility_to_activities()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  update public.activities set is_public = new.shelf_public
+   where actor_id = new.id and verb in ('added_to_shelf', 'added_to_wishlist');
+  return null;
+end $$;
+
+create trigger profiles_shelf_visibility after update of shelf_public on public.profiles
+for each row when (old.shelf_public is distinct from new.shelf_public)
+execute function public.shelf_visibility_to_activities();
+
+-- Collections → feed -----------------------------------------------------------
+
+create or replace function public.activity_from_collection()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.activities (actor_id, verb, subject_id, meta, is_public)
+    values (new.owner_id, 'created_collection', new.id,
+            jsonb_build_object('title', new.title), new.visibility = 'public');
+  elsif tg_op = 'UPDATE' then
+    update public.activities
+       set is_public = (new.visibility = 'public'),
+           meta = case when verb = 'created_collection'
+                       then meta || jsonb_build_object('title', new.title) else meta end
+     where subject_id = new.id;
+  else
+    delete from public.activities where subject_id = old.id;
+  end if;
+  return null;
+end $$;
+
+create trigger collections_activity after insert or update of title, visibility or delete on public.collections
+for each row execute function public.activity_from_collection();
+
+-- Adding albums to a brand-new collection would flood the feed, so only
+-- additions made >10 minutes after creation produce an activity.
+create or replace function public.activity_from_collection_album()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  c public.collections;
+begin
+  if tg_op = 'DELETE' then
+    delete from public.activities
+     where subject_id = old.collection_id and verb = 'added_to_collection' and album_id = old.album_id;
+    return null;
+  end if;
+  select * into c from public.collections where id = new.collection_id;
+  if c.created_at < now() - interval '10 minutes' then
+    insert into public.activities (actor_id, verb, album_id, subject_id, meta, is_public)
+    values (coalesce(new.added_by, c.owner_id), 'added_to_collection', new.album_id, c.id,
+            jsonb_build_object('title', c.title), c.visibility = 'public');
+  end if;
+  return null;
+end $$;
+
+create trigger collection_albums_activity after insert or delete on public.collection_albums
+for each row execute function public.activity_from_collection_album();
+
+-- Social → feed + notifications ------------------------------------------------
+
+create or replace function public.on_follow_change()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.activities (actor_id, verb, subject_id, target_user_id)
+    values (new.follower_id, 'followed', new.followee_id, new.followee_id);
+    perform public.notify(new.followee_id, new.follower_id, 'follow', new.follower_id);
+  else
+    delete from public.activities
+     where actor_id = old.follower_id and verb = 'followed' and target_user_id = old.followee_id;
+    delete from public.notifications
+     where recipient_id = old.followee_id and actor_id = old.follower_id and type = 'follow';
+  end if;
+  return null;
+end $$;
+
+create trigger follows_side_effects after insert or delete on public.follows
+for each row execute function public.on_follow_change();
+
+create or replace function public.on_follow_request_change()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.notify(new.target_id, new.requester_id, 'follow_request', new.requester_id);
+  else
+    delete from public.notifications
+     where recipient_id = old.target_id and actor_id = old.requester_id and type = 'follow_request';
+  end if;
+  return null;
+end $$;
+
+create trigger follow_requests_side_effects after insert or delete on public.follow_requests
+for each row execute function public.on_follow_request_change();
+
+-- Accepting a request also tells the requester.
+create or replace function public.respond_follow_request(requester uuid, accept boolean)
+returns void
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  delete from public.follow_requests where requester_id = requester and target_id = me;
+  if not found then raise exception 'request not found' using errcode = 'P0002'; end if;
+  if accept then
+    insert into public.follows (follower_id, followee_id) values (requester, me)
+    on conflict do nothing;
+    perform public.notify(requester, me, 'follow_accepted', me);
+  end if;
+end $$;
+
+create or replace function public.on_like_or_comment()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  owner uuid;
+begin
+  if tg_table_name = 'review_likes' then
+    if tg_op = 'INSERT' then
+      select user_id into owner from public.reviews where id = new.review_id;
+      perform public.notify(owner, new.user_id, 'review_like', new.review_id);
+    else
+      delete from public.notifications
+       where actor_id = old.user_id and type = 'review_like' and subject_id = old.review_id;
+    end if;
+  elsif tg_table_name = 'review_comments' then
+    if tg_op = 'INSERT' then
+      select user_id into owner from public.reviews where id = new.review_id;
+      perform public.notify(owner, new.user_id, 'review_comment', new.review_id);
+    end if;
+  elsif tg_table_name = 'collection_likes' then
+    if tg_op = 'INSERT' then
+      select owner_id into owner from public.collections where id = new.collection_id;
+      perform public.notify(owner, new.user_id, 'collection_like', new.collection_id);
+    else
+      delete from public.notifications
+       where actor_id = old.user_id and type = 'collection_like' and subject_id = old.collection_id;
+    end if;
+  end if;
+  return null;
+end $$;
+
+create trigger review_likes_notify after insert or delete on public.review_likes
+for each row execute function public.on_like_or_comment();
+create trigger review_comments_notify after insert on public.review_comments
+for each row execute function public.on_like_or_comment();
+create trigger collection_likes_notify after insert or delete on public.collection_likes
+for each row execute function public.on_like_or_comment();
+
+-- Feed -------------------------------------------------------------------------
+-- Activity of the people I follow, newest first, keyset-paginated.
+-- PostgREST can embed on it: rpc('get_feed').select('*, actor:profiles!actor_id(*), album:albums(*)')
+create or replace function public.get_feed(
+  before_created_at timestamptz default null,
+  before_id bigint default null,
+  page_size integer default 30
+)
+returns setof public.activities
+language sql stable
+set search_path = ''
+as $$
+  select a.*
+  from public.activities a
+  join public.follows f on f.followee_id = a.actor_id and f.follower_id = auth.uid()
+  where a.is_public
+    and (before_created_at is null or (a.created_at, a.id) < (before_created_at, before_id))
+  order by a.created_at desc, a.id desc
+  limit least(greatest(page_size, 1), 100)
+$$;
+
+create or replace function public.mark_notifications_read()
+returns void
+language sql
+set search_path = ''
+as $$
+  update public.notifications set read_at = now()
+  where recipient_id = auth.uid() and read_at is null
+$$;
+
+-- RLS --------------------------------------------------------------------------
+
+alter table public.activities    enable row level security;
+alter table public.notifications enable row level security;
+alter table public.push_tokens   enable row level security;
+
+create policy "activities: visible" on public.activities
+  for select using (actor_id = auth.uid() or (is_public and public.can_see_user(actor_id)));
+revoke insert, update, delete on public.activities from anon, authenticated;
+
+create policy "notifications: recipient reads" on public.notifications
+  for select using (recipient_id = auth.uid() and not public.is_blocked_between(recipient_id, actor_id));
+create policy "notifications: recipient marks read" on public.notifications
+  for update using (recipient_id = auth.uid()) with check (recipient_id = auth.uid());
+create policy "notifications: recipient deletes" on public.notifications
+  for delete using (recipient_id = auth.uid());
+revoke insert, update on public.notifications from anon, authenticated;
+grant update (read_at) on public.notifications to authenticated;
+
+create policy "push_tokens: owner" on public.push_tokens
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ===== 20261201000800_grants_storage.sql =====
+-- Gatefold · 08 · function grants + storage buckets
+
+-- Postgres grants EXECUTE to PUBLIC by default. Write RPCs are for signed-in
+-- users only; anon (the public web pages) only gets read helpers.
+revoke execute on function
+  public.follow_user(uuid),
+  public.respond_follow_request(uuid, boolean),
+  public.set_favorites(uuid[]),
+  public.log_listen(uuid, date, boolean, smallint, public.listened_via, text[], text),
+  public.mark_notifications_read(),
+  public.get_feed(timestamptz, bigint, integer)
+from public, anon;
+
+grant execute on function
+  public.follow_user(uuid),
+  public.respond_follow_request(uuid, boolean),
+  public.set_favorites(uuid[]),
+  public.log_listen(uuid, date, boolean, smallint, public.listened_via, text[], text),
+  public.mark_notifications_read(),
+  public.get_feed(timestamptz, bigint, integer)
+to authenticated, service_role;
+
+-- Avatars: public read, each user writes only inside "<their uid>/".
+-- Guarded so the migration also runs on a plain Postgres in local tests.
+do $$
+begin
+  if to_regclass('storage.buckets') is null then
+    raise notice 'storage schema not present, skipping buckets';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('avatars', 'avatars', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+  on conflict (id) do nothing;
+
+  execute $p$
+    create policy "avatars: public read" on storage.objects
+      for select using (bucket_id = 'avatars')
+  $p$;
+  execute $p$
+    create policy "avatars: owner writes" on storage.objects
+      for insert to authenticated
+      with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  $p$;
+  execute $p$
+    create policy "avatars: owner updates" on storage.objects
+      for update to authenticated
+      using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  $p$;
+  execute $p$
+    create policy "avatars: owner deletes" on storage.objects
+      for delete to authenticated
+      using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  $p$;
+end $$;
+
+-- ===== seed.sql =====
+-- Local development seed (supabase db reset). Catalog rows only; real albums
+-- arrive through the catalog Edge Functions (MusicBrainz) in the next block.
+insert into public.albums (title, artist_credit, primary_type, release_date, release_date_precision, genres) values
+  ('Re', 'Café Tacvba', 'album', '1994-01-01', 'year', '{rock en español,alternative}'),
+  ('Hasta la Raíz', 'Natalia Lafourcade', 'album', '2015-03-17', 'day', '{pop,folk}'),
+  ('El Mal Querer', 'Rosalía', 'album', '2018-11-02', 'day', '{flamenco,pop}'),
+  ('Kind of Blue', 'Miles Davis', 'album', '1959-08-17', 'day', '{jazz,modal jazz}')
+on conflict do nothing;
