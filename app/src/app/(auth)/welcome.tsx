@@ -1,0 +1,98 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle } from '@/auth/signIn';
+import { Button, Screen } from '@/components/ui';
+import { Vinyl } from '@/components/Vinyl';
+import { friendlyError } from '@/lib/errors';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { colors, radius, space, type } from '@/theme';
+
+export default function Welcome() {
+  const { t } = useTranslation();
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [busy, setBusy] = useState<'google' | null>(null);
+
+  useEffect(() => {
+    isAppleAvailable().then(setAppleAvailable).catch(() => setAppleAvailable(false));
+  }, []);
+
+  async function onApple() {
+    try {
+      await signInWithApple();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code !== 'ERR_REQUEST_CANCELED') Alert.alert(friendlyError(e));
+    }
+  }
+
+  async function onGoogle() {
+    setBusy('google');
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      Alert.alert(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Screen style={styles.container}>
+      <View style={styles.hero}>
+        <Vinyl size={168} />
+        <Text style={[type.display, styles.wordmark]}>B-Side</Text>
+        <Text style={[type.body, styles.tagline]}>{t('auth.tagline')}</Text>
+      </View>
+
+      <View style={styles.actions}>
+        {!isSupabaseConfigured ? <Text style={styles.warning}>{t('auth.notConfigured')}</Text> : null}
+
+        {appleAvailable ? (
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={radius.pill}
+            style={styles.appleButton}
+            onPress={onApple}
+          />
+        ) : null}
+
+        {isGoogleConfigured ? (
+          <Button
+            variant="secondary"
+            label={t('auth.withGoogle')}
+            loading={busy === 'google'}
+            onPress={onGoogle}
+            icon={<Ionicons name="logo-google" size={18} color={colors.text} />}
+          />
+        ) : null}
+
+        <Button
+          testID="continue-email"
+          variant={appleAvailable || isGoogleConfigured ? 'secondary' : 'primary'}
+          label={t('auth.withEmail')}
+          onPress={() => router.push('/email')}
+          icon={<Ionicons name="mail-outline" size={18} color={appleAvailable || isGoogleConfigured ? colors.text : colors.accentText} />}
+        />
+
+        <Text style={[type.small, styles.legal]}>{t('auth.legal')}</Text>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { justifyContent: 'space-between' },
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
+  wordmark: { fontSize: 44, marginTop: space.md },
+  tagline: { color: colors.textMuted, textAlign: 'center', maxWidth: 280 },
+  actions: { gap: space.md, paddingBottom: space.lg, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  appleButton: { height: 52, width: '100%' },
+  legal: { textAlign: 'center', marginTop: space.xs },
+  warning: { color: colors.star, textAlign: 'center', fontSize: 13 },
+});

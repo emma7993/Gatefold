@@ -1,0 +1,104 @@
+import { Stack } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Platform as RNPlatform, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { useAuth } from '@/auth/AuthProvider';
+import { Button, Choice, Field, Screen, Section, ToggleRow } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
+import { supabase } from '@/lib/supabase';
+import { PLATFORMS, type Platform } from '@/lib/types';
+import { colors, space, type } from '@/theme';
+
+export default function Settings() {
+  const { t } = useTranslation();
+  const { profile, refreshProfile, signOut } = useAuth();
+  const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [location, setLocation] = useState(profile?.location ?? '');
+  const [isPrivate, setIsPrivate] = useState(profile?.is_private ?? false);
+  const [shelfPublic, setShelfPublic] = useState(profile?.shelf_public ?? true);
+  const [platform, setPlatform] = useState<Platform | null>(profile?.preferred_platform ?? null);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  if (!profile) return null;
+
+  async function save() {
+    setSaving(true);
+    setStatus(null);
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        display_name: displayName.trim() || null,
+        bio: bio.trim() || null,
+        location: location.trim() || null,
+        is_private: isPrivate,
+        shelf_public: shelfPublic,
+        preferred_platform: platform,
+      })
+      .eq('id', profile!.id);
+    setSaving(false);
+    if (error) {
+      setStatus(friendlyError(error));
+      return;
+    }
+    setStatus(t('settings.saved'));
+    await refreshProfile();
+  }
+
+  async function deleteAccount() {
+    const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+    if (error) {
+      Alert.alert(friendlyError(error));
+      return;
+    }
+    await signOut();
+  }
+
+  function confirmDelete() {
+    if (RNPlatform.OS === 'web') {
+      // eslint-disable-next-line no-alert
+      if (window.confirm(`${t('settings.deleteConfirmTitle')}\n\n${t('settings.deleteConfirmBody')}`)) deleteAccount();
+      return;
+    }
+    Alert.alert(t('settings.deleteConfirmTitle'), t('settings.deleteConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.deleteConfirm'), style: 'destructive', onPress: deleteAccount },
+    ]);
+  }
+
+  return (
+    <Screen scroll>
+      <Stack.Screen options={{ title: t('settings.title') }} />
+
+      <Section title={t('settings.profileSection')}>
+        <Field label={t('settings.displayName')} value={displayName} onChangeText={setDisplayName} maxLength={50} />
+        <Field label={t('settings.bio')} value={bio} onChangeText={setBio} maxLength={300} multiline />
+        <Field label={t('settings.location')} value={location} onChangeText={setLocation} maxLength={60} />
+      </Section>
+
+      <Section title={t('settings.privacySection')}>
+        <ToggleRow label={t('settings.privateAccount')} hint={t('settings.privateAccountHint')} value={isPrivate} onValueChange={setIsPrivate} />
+        <ToggleRow label={t('settings.shelfPublic')} hint={t('settings.shelfPublicHint')} value={shelfPublic} onValueChange={setShelfPublic} />
+      </Section>
+
+      <Section title={t('settings.platform')}>
+        {PLATFORMS.map((p) => (
+          <Choice key={p} label={t(`platforms.${p}`)} selected={platform === p} onPress={() => setPlatform(p)} />
+        ))}
+      </Section>
+
+      <View style={{ gap: space.sm }}>
+        <Button label={t('common.save')} onPress={save} loading={saving} />
+        {status ? <Text style={[type.small, { textAlign: 'center' }]}>{status}</Text> : null}
+      </View>
+
+      <Section title={t('settings.account')}>
+        <Button variant="secondary" label={t('settings.signOut')} onPress={signOut} />
+        <Button variant="danger" label={t('settings.deleteAccount')} onPress={confirmDelete} />
+      </Section>
+      <Text style={[type.small, { color: colors.textFaint, textAlign: 'center' }]}>@{profile.username} · B-Side 0.1.0</Text>
+    </Screen>
+  );
+}
