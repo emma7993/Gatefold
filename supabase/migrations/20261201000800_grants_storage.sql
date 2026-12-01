@@ -1,4 +1,4 @@
--- B-Side · 08 · function grants + storage buckets
+-- Gatefold · 08 · function grants + storage buckets
 
 -- Postgres grants EXECUTE to PUBLIC by default. Write RPCs are for signed-in
 -- users only; anon (the public web pages) only gets read helpers.

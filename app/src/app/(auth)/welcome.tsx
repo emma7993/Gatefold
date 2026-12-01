@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle } from '@/auth/signIn';
 import { Button, Screen } from '@/components/ui';
-import { Vinyl } from '@/components/Vinyl';
+import { Gatefold } from '@/components/Gatefold';
 import { friendlyError } from '@/lib/errors';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -44,8 +44,8 @@ export default function Welcome() {
   return (
     <Screen style={styles.container}>
       <View style={styles.hero}>
-        <Vinyl size={168} />
-        <Text style={[type.display, styles.wordmark]}>B-Side</Text>
+        <Gatefold size={136} autoOpen delay={350} />
+        <Text style={[type.display, styles.wordmark]}>Gatefold</Text>
         <Text style={[type.body, styles.tagline]}>{t('auth.tagline')}</Text>
       </View>
 

@@ -1,11 +1,12 @@
-# B-Side: modelo de datos y pantallas del MVP (propuesta v1)
+# Gatefold: modelo de datos y pantallas del MVP (propuesta v1)
 
-Estado: **aprobada con cambios (v1.1, 1 dic 2026). Bloque 1 implementado.**
+Estado: **aprobada con cambios (v1.2, 1 dic 2026). Bloque 1 implementado.**
 
 ## Cambios acordados (v1.1)
 
 | Tema | Decisión |
 |---|---|
+| Nombre de la app | **Gatefold** (antes B-Side), por las portadas que se abren como libro. El diseño gira en torno a abrir y cerrar la funda: la bienvenida y la pantalla de carga muestran la funda abriéndose y el vinilo saliendo; el perfil es un gatefold abierto (datos a la izquierda, Top 4 a la derecha, unidos por el lomo); el onboarding avanza por "Lado A / Lado B". La página de álbum (bloque 2) se abrirá como gatefold con la lista de canciones adentro. |
 | Nombres | Las "carpetas" se llaman **Colecciones** (`collections`). La colección física se llama **Estante** (`shelf_items`) para no confundir ambos conceptos. |
 | Perfiles privados | **Sí, desde el MVP.** Cada persona elige. Una cuenta privada muestra solo su encabezado (nombre, foto, bio, contadores); diario, reseñas, colecciones, estante y Top 4 los ven solo los seguidores aprobados. Seguir a una cuenta privada crea una solicitud (`follow_requests`). Al volverse pública, se aceptan las pendientes. Las calificaciones privadas sí cuentan en el promedio anónimo del álbum. |
 | Acceso | **Apple + Google + correo con código de 6 dígitos** (sin contraseñas ni enlaces mágicos). |
@@ -164,7 +165,7 @@ Un usuario puede tener varias reseñas del mismo álbum (una por re-escucha).
 | id | uuid | |
 | owner_id | uuid → profiles | |
 | title, description | text | |
-| slug | text | unique `(owner_id, slug)` → `b-side.app/u/ana/c/shoegaze-esencial` |
+| slug | text | unique `(owner_id, slug)` → `gatefold.app/u/ana/c/shoegaze-esencial` |
 | visibility | enum `public, unlisted, private` | `unlisted` = solo con el enlace |
 | is_ranked | bool | muestra números (#1, #2…) |
 | items_count, likes_count | int | triggers |
@@ -359,7 +360,7 @@ app/
 ### 3.3 Compartir (prioridad 1)
 
 - **Tarjetas como imagen** generadas en el teléfono (`react-native-view-shot`): reseña, carpeta (mosaico de portadas), Top 4 y perfil. Formatos 1080×1920 (historias) y 1080×1350 (feed).
-- **Enlaces públicos** `b-side.app/u/{user}`, `/u/{user}/c/{slug}`, `/review/{id}`, `/album/{id}`. Recomiendo en el MVP una **web mínima de solo lectura** (Next.js en Vercel, leyendo Supabase) con imagen Open Graph y botones a las plataformas, y que esas rutas abran la app si está instalada (universal links / app links). Sin esto, quien recibe el enlace y no tiene la app ve un error; con esto, cada enlace compartido sirve como adquisición.
+- **Enlaces públicos** `gatefold.app/u/{user}`, `/u/{user}/c/{slug}`, `/review/{id}`, `/album/{id}`. Recomiendo en el MVP una **web mínima de solo lectura** (Next.js en Vercel, leyendo Supabase) con imagen Open Graph y botones a las plataformas, y que esas rutas abran la app si está instalada (universal links / app links). Sin esto, quien recibe el enlace y no tiene la app ve un error; con esto, cada enlace compartido sirve como adquisición.
 
 ---
 
@@ -381,4 +382,4 @@ app/
 2. **Perfiles privados con solicitudes de seguimiento**: *recomiendo dejarlos fuera del MVP* (Letterboxd tampoco los tiene). La privacidad va por objeto: carpetas privadas y colección privada.
 3. **Métodos de acceso**: Apple + Google + correo con enlace mágico. *Recomiendo los tres.*
 4. **Pagos por la web (plan de negocio)**: fuera de la tienda estadounidense, Apple en general no deja enlazar ni dirigir a pagos web desde una app que no es "reader app". En México seguramente se necesitará compra dentro de la app en iOS además de la web. Revisarlo antes de diseñar el flujo de Pro (no bloquea el MVP).
-5. **Dominio**: el esquema da por hecho `b-side.app`; ajustar cuando se confirme la marca.
+5. **Dominio**: el esquema da por hecho `gatefold.app`; ajustar cuando se confirme la marca.

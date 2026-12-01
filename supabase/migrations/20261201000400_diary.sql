@@ -1,4 +1,4 @@
--- B-Side · 04 · ratings, diary (listens), reviews, likes, comments
+-- Gatefold · 04 · ratings, diary (listens), reviews, likes, comments
 --
 -- Rating values are integers 1..10 (half stars): 7 = 3.5 stars.
 

@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { SideHeader } from '@/components/SideHeader';
 import { Button, Choice, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -35,6 +36,7 @@ export default function PreferencesStep() {
 
   return (
     <Screen scroll style={{ paddingTop: 72 }}>
+      <SideHeader step={2} />
       <View style={{ gap: space.sm }}>
         <Text style={type.title}>{t('onboarding.platformTitle')}</Text>
         <Text style={type.small}>{t('onboarding.platformHint')}</Text>

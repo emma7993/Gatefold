@@ -8,7 +8,7 @@ const es = {
     soon: 'Muy pronto',
   },
   auth: {
-    tagline: 'Califica, colecciona y comparte discos completos.',
+    tagline: 'Abre el disco completo. Califícalo, colecciónalo y compártelo.',
     withApple: 'Continuar con Apple',
     withGoogle: 'Continuar con Google',
     withEmail: 'Continuar con correo',
@@ -25,7 +25,7 @@ const es = {
   },
   onboarding: {
     usernameTitle: 'Elige tu nombre de usuario',
-    usernameHint: 'Así te van a encontrar: b-side.app/u/{{name}}',
+    usernameHint: 'Así te van a encontrar: gatefold.app/u/{{name}}',
     usernamePlaceholder: 'tu_nombre',
     usernameRules: '3 a 20 caracteres: letras, números, punto o guion bajo.',
     available: 'Disponible',
@@ -39,6 +39,7 @@ const es = {
     private: 'Perfil privado',
     privateHint: 'Solo quien tú apruebes ve tu actividad.',
     finish: 'Empezar',
+    side: 'Lado {{side}} · {{step}} de {{total}}',
   },
   platforms: {
     spotify: 'Spotify',
@@ -68,6 +69,7 @@ const es = {
     collections: 'Colecciones',
     shelf: 'Estante',
     notFound: 'Este perfil no existe.',
+    share: 'Compartir perfil',
   },
   settings: {
     title: 'Ajustes',

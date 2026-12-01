@@ -1,4 +1,4 @@
--- B-Side · 01 · extensions, enums and shared helpers
+-- Gatefold · 01 · extensions, enums and shared helpers
 
 create extension if not exists citext   with schema extensions;
 create extension if not exists pg_trgm  with schema extensions;

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DB="${TEST_DB:-bside_test}"
+DB="${TEST_DB:-gatefold_test}"
 
 dropdb --if-exists "$DB" >/dev/null
 createdb "$DB"

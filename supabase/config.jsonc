@@ -4,7 +4,7 @@
   // https://supabase.com/docs/guides/local-development/cli/config
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
-  "project_id": "b-side",
+  "project_id": "gatefold",
 
   "api": {
     "enabled": true,
@@ -190,7 +190,7 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["bside://**", "exp://**", "http://127.0.0.1:8081/**", "http://localhost:8081/**"],
+    "additional_redirect_urls": ["gatefold://**", "exp://**", "http://127.0.0.1:8081/**", "http://localhost:8081/**"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -282,14 +282,14 @@
       //   "sender_name": "Admin"
       // },
 
-      // B-Side signs in with a 6-digit code (no magic-link redirects on mobile).
+      // Gatefold signs in with a 6-digit code (no magic-link redirects on mobile).
       "template": {
         "magic_link": {
-          "subject": "Tu código de B-Side: {{ .Token }}",
+          "subject": "Tu código de Gatefold: {{ .Token }}",
           "content_path": "./supabase/templates/magic_link.html"
         },
         "confirmation": {
-          "subject": "Tu código de B-Side: {{ .Token }}",
+          "subject": "Tu código de Gatefold: {{ .Token }}",
           "content_path": "./supabase/templates/magic_link.html"
         }
       },
@@ -384,8 +384,10 @@
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
       // Native "Sign in with Apple" (iOS): client_id = the app bundle id.
+      // Disabled for local testing (needs Apple Developer credentials). In the
+      // hosted project, enable it from the dashboard.
       "apple": {
-        "enabled": true,
+        "enabled": false,
         "client_id": "env(SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID)",
         // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
         "secret": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
@@ -401,7 +403,7 @@
       },
       // Native Google Sign-In: client_id = comma-separated web,ios,android client ids.
       "google": {
-        "enabled": true,
+        "enabled": false,
         "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
         "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
         "skip_nonce_check": true

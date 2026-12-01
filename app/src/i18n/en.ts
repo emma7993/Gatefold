@@ -3,7 +3,7 @@ import type { Strings } from './es';
 const en: Strings = {
   common: { continue: 'Continue', save: 'Save', cancel: 'Cancel', back: 'Back', loading: 'Loading…', soon: 'Coming soon' },
   auth: {
-    tagline: 'Rate, collect and share full albums.',
+    tagline: 'Open the whole record. Rate it, collect it, share it.',
     withApple: 'Continue with Apple',
     withGoogle: 'Continue with Google',
     withEmail: 'Continue with email',
@@ -20,7 +20,7 @@ const en: Strings = {
   },
   onboarding: {
     usernameTitle: 'Pick your username',
-    usernameHint: "That's how people find you: b-side.app/u/{{name}}",
+    usernameHint: "That's how people find you: gatefold.app/u/{{name}}",
     usernamePlaceholder: 'your_name',
     usernameRules: '3–20 characters: letters, numbers, dot or underscore.',
     available: 'Available',
@@ -34,6 +34,7 @@ const en: Strings = {
     private: 'Private profile',
     privateHint: 'Only people you approve see your activity.',
     finish: 'Get started',
+    side: 'Side {{side}} · {{step}} of {{total}}',
   },
   platforms: {
     spotify: 'Spotify',
@@ -63,6 +64,7 @@ const en: Strings = {
     collections: 'Collections',
     shelf: 'Shelf',
     notFound: 'This profile does not exist.',
+    share: 'Share profile',
   },
   settings: {
     title: 'Settings',

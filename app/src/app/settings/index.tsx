@@ -98,7 +98,7 @@ export default function Settings() {
         <Button variant="secondary" label={t('settings.signOut')} onPress={signOut} />
         <Button variant="danger" label={t('settings.deleteAccount')} onPress={confirmDelete} />
       </Section>
-      <Text style={[type.small, { color: colors.textFaint, textAlign: 'center' }]}>@{profile.username} · B-Side 0.1.0</Text>
+      <Text style={[type.small, { color: colors.textFaint, textAlign: 'center' }]}>@{profile.username} · Gatefold 0.1.0</Text>
     </Screen>
   );
 }

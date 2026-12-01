@@ -1,4 +1,4 @@
--- B-Side · 06 · Estante: the user's physical (and digital) copies + wishlist
+-- Gatefold · 06 · Estante: the user's physical (and digital) copies + wishlist
 
 create table public.shelf_items (
   id                uuid primary key default gen_random_uuid(),

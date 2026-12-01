@@ -1,4 +1,4 @@
--- B-Side · 05 · Colecciones: user-curated groups of full albums
+-- Gatefold · 05 · Colecciones: user-curated groups of full albums
 -- (formerly "carpetas" in the proposal). The physical collection is the
 -- "estante" (shelf), see migration 06.
 

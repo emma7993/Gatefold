@@ -5,22 +5,22 @@ import type { ExpoConfig } from 'expo/config';
 const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
 
 const config: ExpoConfig = {
-  name: 'B-Side',
-  slug: 'b-side',
-  scheme: 'bside',
+  name: 'Gatefold',
+  slug: 'gatefold',
+  scheme: 'gatefold',
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
   backgroundColor: '#0B0B0C',
   ios: {
-    bundleIdentifier: 'app.bside.mobile', // TODO: confirm once the domain/brand is registered
+    bundleIdentifier: 'app.gatefold.mobile', // TODO: confirm once the domain/brand is registered
     supportsTablet: false,
     usesAppleSignIn: true,
-    associatedDomains: ['applinks:b-side.app'],
+    associatedDomains: ['applinks:gatefold.app'],
   },
   android: {
-    package: 'app.bside.mobile',
+    package: 'app.gatefold.mobile',
     adaptiveIcon: {
       backgroundColor: '#0B0B0C',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -31,7 +31,7 @@ const config: ExpoConfig = {
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: 'b-side.app' }],
+        data: [{ scheme: 'https', host: 'gatefold.app' }],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],

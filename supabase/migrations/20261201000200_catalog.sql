@@ -1,4 +1,4 @@
--- B-Side · 02 · music catalog (shared; written only by Edge Functions / service role)
+-- Gatefold · 02 · music catalog (shared; written only by Edge Functions / service role)
 --
 -- album   = MusicBrainz release group (the work: ratings, reviews, collections)
 -- release = MusicBrainz/Discogs release (a concrete edition: the shelf)

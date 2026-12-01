@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { SideHeader } from '@/components/SideHeader';
 import { Button, Field, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -64,6 +65,7 @@ export default function UsernameStep() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen scroll style={{ paddingTop: 72 }}>
+        <SideHeader step={1} />
         <View style={{ gap: space.sm }}>
           <Text style={type.title}>{t('onboarding.usernameTitle')}</Text>
           <Text style={type.small}>{t('onboarding.usernameHint', { name: username || t('onboarding.usernamePlaceholder') })}</Text>

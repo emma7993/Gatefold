@@ -1,4 +1,4 @@
--- B-Side · 07 · activity feed, notifications, push tokens
+-- Gatefold · 07 · activity feed, notifications, push tokens
 -- Activities and notifications are written ONLY by triggers (security definer).
 
 create table public.activities (

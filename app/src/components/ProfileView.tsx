@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Avatar } from '@/components/Avatar';
+import { Spread } from '@/components/Spread';
 import { Button, EmptyState } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -86,82 +87,102 @@ export function ProfileView({ username }: { username: string }) {
   if (!profile) return <ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} />;
 
   const canSeeContent = follow === 'self' || follow === 'following' || !profile.is_private;
-  const shareUrl = `https://b-side.app/u/${profile.username}`;
+  const shareUrl = `https://gatefold.app/u/${profile.username}`;
+
+  const top4 = (
+    <View style={{ gap: space.sm }}>
+      <Text style={type.label}>{t('profile.top4')}</Text>
+      <View style={styles.top4}>
+        {[1, 2, 3, 4].map((pos) => {
+          const album = favorites.find((f) => f.position === pos)?.album;
+          return (
+            <View key={pos} style={styles.cover} accessibilityLabel={album ? `${album.title} — ${album.artist_credit}` : undefined}>
+              {album?.cover_thumb_url || album?.cover_url ? (
+                <Image source={{ uri: album.cover_thumb_url ?? album.cover_url ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+              ) : (
+                <Ionicons name="disc-outline" size={18} color={colors.textFaint} />
+              )}
+            </View>
+          );
+        })}
+      </View>
+      {favorites.length === 0 ? <Text style={[type.small, { fontSize: 12 }]}>{t('profile.top4Empty')}</Text> : null}
+    </View>
+  );
 
   return (
-    <View style={{ gap: space.xl }}>
-      <View style={styles.header}>
-        <Avatar url={profile.avatar_url} name={profile.display_name || profile.username} size={84} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={type.title} numberOfLines={1}>
-            {profile.display_name || profile.username}
-          </Text>
-          <View style={styles.handleRow}>
-            <Text style={type.small}>@{profile.username}</Text>
-            {profile.is_private ? <Ionicons name="lock-closed" size={12} color={colors.textMuted} /> : null}
-            {profile.role === 'curator' ? <Ionicons name="checkmark-circle" size={14} color={colors.accent} /> : null}
+    <View style={{ gap: space.lg }}>
+      <Spread
+        key={profile.id}
+        left={
+          <View style={{ gap: space.sm }}>
+            <Avatar url={profile.avatar_url} name={profile.display_name || profile.username} size={60} />
+            <View style={{ gap: 2 }}>
+              <Text style={[type.title, { fontSize: 19 }]} numberOfLines={2}>
+                {profile.display_name || profile.username}
+              </Text>
+              <View style={styles.handleRow}>
+                <Text style={type.small} numberOfLines={1}>
+                  @{profile.username}
+                </Text>
+                {profile.is_private ? <Ionicons name="lock-closed" size={12} color={colors.textMuted} /> : null}
+                {profile.role === 'curator' ? <Ionicons name="checkmark-circle" size={14} color={colors.accent} /> : null}
+              </View>
+            </View>
+            <View style={{ gap: 2 }}>
+              <Count value={profile.followers_count} label={t('profile.followers')} />
+              <Count value={profile.following_count} label={t('profile.following')} />
+            </View>
           </View>
-          <View style={styles.counts}>
-            <Count value={profile.followers_count} label={t('profile.followers')} />
-            <Count value={profile.following_count} label={t('profile.following')} />
-          </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Compartir perfil"
-          hitSlop={12}
-          onPress={() => Share.share({ message: shareUrl, url: shareUrl })}
-        >
-          <Ionicons name="share-outline" size={22} color={colors.text} />
-        </Pressable>
-      </View>
+        }
+        right={
+          canSeeContent ? (
+            top4
+          ) : (
+            <View style={styles.privateMini}>
+              <Ionicons name="lock-closed-outline" size={26} color={colors.textMuted} />
+              <Text style={[type.small, { textAlign: 'center' }]}>{t('profile.privateTitle')}</Text>
+            </View>
+          )
+        }
+      />
 
       {profile.bio ? <Text style={[type.body, { color: colors.textMuted }]}>{profile.bio}</Text> : null}
 
-      {follow === 'self' ? (
-        <Button variant="secondary" label={t('profile.editProfile')} onPress={() => router.push('/settings')} />
-      ) : (
-        <Button
-          variant={follow === 'none' ? 'primary' : 'secondary'}
-          label={follow === 'following' ? t('profile.unfollow') : follow === 'requested' ? t('profile.requested') : t('profile.follow')}
-          onPress={toggleFollow}
-          loading={busy}
-        />
-      )}
+      <View style={styles.actions}>
+        <View style={{ flex: 1 }}>
+          {follow === 'self' ? (
+            <Button variant="secondary" label={t('profile.editProfile')} onPress={() => router.push('/settings')} />
+          ) : (
+            <Button
+              variant={follow === 'none' ? 'primary' : 'secondary'}
+              label={follow === 'following' ? t('profile.unfollow') : follow === 'requested' ? t('profile.requested') : t('profile.follow')}
+              onPress={toggleFollow}
+              loading={busy}
+            />
+          )}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.share')}
+          onPress={() => Share.share({ message: shareUrl, url: shareUrl })}
+          style={styles.shareButton}
+        >
+          <Ionicons name="share-outline" size={20} color={colors.text} />
+        </Pressable>
+      </View>
 
       {canSeeContent ? (
-        <>
-          <View style={{ gap: space.md }}>
-            <Text style={type.label}>{t('profile.top4')}</Text>
-            <View style={styles.top4}>
-              {[1, 2, 3, 4].map((pos) => {
-                const album = favorites.find((f) => f.position === pos)?.album;
-                return (
-                  <View key={pos} style={styles.cover} accessibilityLabel={album ? `${album.title} — ${album.artist_credit}` : undefined}>
-                    {album?.cover_thumb_url || album?.cover_url ? (
-                      <Image source={{ uri: album.cover_thumb_url ?? album.cover_url ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-                    ) : (
-                      <Ionicons name="disc-outline" size={22} color={colors.textFaint} />
-                    )}
-                  </View>
-                );
-              })}
+        <View style={styles.sections}>
+          {(['diary', 'reviews', 'collections', 'shelf'] as const).map((key) => (
+            <View key={key} style={styles.sectionRow}>
+              <Text style={type.body}>{t(`profile.${key}`)}</Text>
+              <Text style={type.small}>{t('common.soon')}</Text>
             </View>
-            {favorites.length === 0 ? <Text style={type.small}>{t('profile.top4Empty')}</Text> : null}
-          </View>
-
-          <View style={styles.sections}>
-            {(['diary', 'reviews', 'collections', 'shelf'] as const).map((key) => (
-              <View key={key} style={styles.sectionRow}>
-                <Text style={type.body}>{t(`profile.${key}`)}</Text>
-                <Text style={type.small}>{t('common.soon')}</Text>
-              </View>
-            ))}
-          </View>
-        </>
+          ))}
+        </View>
       ) : (
         <View style={styles.privateBox}>
-          <Ionicons name="lock-closed-outline" size={28} color={colors.textMuted} />
           <Text style={type.title}>{t('profile.privateTitle')}</Text>
           <Text style={[type.small, { textAlign: 'center' }]}>{t('profile.privateBody')}</Text>
         </View>
@@ -179,18 +200,27 @@ function Count({ value, label }: { value: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   handleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  counts: { flexDirection: 'row', gap: space.lg, marginTop: 4 },
-  top4: { flexDirection: 'row', gap: space.sm },
+  top4: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cover: {
-    flex: 1,
+    width: '47%',
     aspectRatio: 1,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
+    borderRadius: 3,
+    backgroundColor: colors.sleeve,
+    borderWidth: 1,
+    borderColor: colors.innerLine,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  shareButton: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -202,6 +232,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: colors.border,
   },
+  privateMini: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 140 },
   privateBox: {
     alignItems: 'center',
     gap: space.sm,

@@ -1,4 +1,4 @@
--- B-Side · 03 · profiles, private accounts, follows, blocks, reports, Top 4
+-- Gatefold · 03 · profiles, private accounts, follows, blocks, reports, Top 4
 
 create or replace function public.is_reserved_username(name text)
 returns boolean
@@ -6,7 +6,7 @@ language sql immutable
 set search_path = ''
 as $$
   select lower(name) = any (array[
-    'admin','administrador','api','app','album','albums','artist','artista','auth','bside','b-side',
+    'admin','administrador','api','app','album','albums','artist','artista','auth','gatefold','gate-fold','bside','b-side',
     'coleccion','colecciones','collection','collections','estante','shelf','feed','help','ayuda',
     'login','logout','me','yo','new','nuevo','notifications','review','resena','search','buscar',
     'settings','ajustes','soporte','support','staff','u','user','usuario','www','web','root'

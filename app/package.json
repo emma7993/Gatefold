@@ -1,5 +1,5 @@
 {
-  "name": "b-side-app",
+  "name": "gatefold-app",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -14,6 +14,7 @@
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
     "expo-image": "~58.0.19",
+    "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-router": "~58.0.33",

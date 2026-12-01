@@ -1,4 +1,5 @@
-// Dark, cover-first, vinyl-label accents.
+// Gatefold: dark, cover-first. Surfaces read like the inside of a record
+// sleeve (warm card stock), accents like a record label.
 export const colors = {
   bg: '#0B0B0C',
   surface: '#151517',
@@ -12,6 +13,14 @@ export const colors = {
   star: '#F5B83D',
   success: '#3DD68C',
   danger: '#E5484D',
+  // sleeve materials
+  sleeve: '#141210', // front cover stock
+  inner: '#1C1814', // inside panels (liner notes)
+  innerLine: '#2E2720',
+  spineDark: 'rgba(0,0,0,0.55)',
+  spineLight: 'rgba(255,240,220,0.06)',
+  vinyl: '#0E0E10',
+  groove: '#1D1D21',
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
