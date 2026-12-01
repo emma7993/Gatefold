@@ -14,7 +14,8 @@ export const supabase = createClient(url ?? 'http://localhost:54321', anonKey ??
     ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Web: the sign-in link in the email lands back here with the session in the URL.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 

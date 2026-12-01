@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle } from '@/auth/signIn';
+import { isAppleAvailable, isGoogleConfigured, isGuestEnabled, signInAsGuest, signInWithApple, signInWithGoogle } from '@/auth/signIn';
 import { Button, Screen } from '@/components/ui';
 import { Gatefold } from '@/components/Gatefold';
 import { friendlyError } from '@/lib/errors';
@@ -15,7 +15,7 @@ import { colors, radius, space, type } from '@/theme';
 export default function Welcome() {
   const { t } = useTranslation();
   const [appleAvailable, setAppleAvailable] = useState(false);
-  const [busy, setBusy] = useState<'google' | null>(null);
+  const [busy, setBusy] = useState<'google' | 'guest' | null>(null);
 
   useEffect(() => {
     isAppleAvailable().then(setAppleAvailable).catch(() => setAppleAvailable(false));
@@ -37,6 +37,16 @@ export default function Welcome() {
     } catch (e) {
       Alert.alert(friendlyError(e));
     } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onGuest() {
+    setBusy('guest');
+    try {
+      await signInAsGuest();
+    } catch (e) {
+      Alert.alert(friendlyError(e));
       setBusy(null);
     }
   }
@@ -79,6 +89,10 @@ export default function Welcome() {
           onPress={() => router.push('/email')}
           icon={<Ionicons name="mail-outline" size={18} color={appleAvailable || isGoogleConfigured ? colors.text : colors.accentText} />}
         />
+
+        {isGuestEnabled ? (
+          <Button testID="continue-guest" variant="ghost" label={t('auth.guest')} loading={busy === 'guest'} onPress={onGuest} />
+        ) : null}
 
         <Text style={[type.small, styles.legal]}>{t('auth.legal')}</Text>
       </View>

@@ -13,9 +13,10 @@ const en: Strings = {
     emailPlaceholder: 'you@email.com',
     sendCode: 'Send code',
     codeTitle: 'Enter the code',
-    codeHint: 'We sent it to {{email}}. It expires in 10 minutes.',
+    codeHint: 'We sent it to {{email}}. Type the code or open the email link in this same browser.',
     verify: 'Sign in',
     resend: 'Resend code',
+    guest: 'Try as a guest',
     notConfigured: 'Supabase is not connected (.env.local). See app/README.md.',
   },
   onboarding: {

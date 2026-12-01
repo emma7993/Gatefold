@@ -4,11 +4,23 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
+export const isGuestEnabled = process.env.EXPO_PUBLIC_ENABLE_GUEST === '1';
+
+// Test builds only: a throwaway account with no email (Supabase anonymous sign-in).
+export async function signInAsGuest() {
+  const { error } = await supabase.auth.signInAnonymously();
+  if (error) throw error;
+}
+
 // 1) Email: one-time 6-digit code (no passwords, no deep-link redirects).
 export async function sendEmailCode(email: string) {
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim().toLowerCase(),
-    options: { shouldCreateUser: true },
+    options: {
+      shouldCreateUser: true,
+      // Free-tier Supabase emails contain a link (not a code); on web it returns here.
+      ...(Platform.OS === 'web' && typeof window !== 'undefined' ? { emailRedirectTo: window.location.origin } : {}),
+    },
   });
   if (error) throw error;
 }

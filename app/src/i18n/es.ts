@@ -18,9 +18,10 @@ const es = {
     emailPlaceholder: 'tu@correo.com',
     sendCode: 'Enviar código',
     codeTitle: 'Escribe el código',
-    codeHint: 'Lo enviamos a {{email}}. Caduca en 10 minutos.',
+    codeHint: 'Lo enviamos a {{email}}. Escribe el código o abre el enlace del correo en este mismo navegador.',
     verify: 'Entrar',
     resend: 'Reenviar código',
+    guest: 'Probar como invitado',
     notConfigured: 'Falta conectar Supabase (.env.local). Revisa app/README.md.',
   },
   onboarding: {
