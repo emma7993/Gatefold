@@ -115,7 +115,7 @@ export default function Top4Editor() {
       {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
 
       <Text style={type.label}>{t('top4.slot', { n: selected + 1 })}</Text>
-      <AlbumPicker placeholder={t('top4.searchPlaceholder')} onPick={pick} busyMbid={busy} />
+      <AlbumPicker placeholder={t('top4.searchPlaceholder')} onPick={pick} busyMbid={busy} clearOnPick />
     </Screen>
   );
 }

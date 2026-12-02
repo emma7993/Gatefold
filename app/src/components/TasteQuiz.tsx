@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -168,7 +168,7 @@ export function TasteQuiz({ onDone, topInset = 0 }: { onDone: () => void; topIns
               </Pressable>
             ))}
           </View>
-          {albums.length < 4 ? <AlbumPicker placeholder={t('top4.searchPlaceholder')} onPick={addAlbum} busyMbid={busy} /> : null}
+          {albums.length < 4 ? <AlbumPicker placeholder={t('top4.searchPlaceholder')} onPick={addAlbum} busyMbid={busy} clearOnPick /> : null}
         </Block>
       ) : step === 4 ? (
         <>
@@ -255,6 +255,7 @@ function ArtistSearch({ placeholder, selected, onPick }: { placeholder: string; 
   const [results, setResults] = useState<ArtistHit[]>([]);
   const [loading, setLoading] = useState(false);
   const req = useRef(0);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
     if (q.trim().length < 2) {
       setResults([]);
@@ -274,13 +275,13 @@ function ArtistSearch({ placeholder, selected, onPick }: { placeholder: string; 
     <View style={{ gap: space.sm }}>
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
-        <TextInput testID="taste-artist-input" value={q} onChangeText={setQ} placeholder={placeholder} placeholderTextColor={colors.textFaint} style={[styles.searchInput, { outlineStyle: 'none' } as object]} autoCapitalize="none" autoCorrect={false} />
+        <TextInput ref={inputRef} testID="taste-artist-input" value={q} onChangeText={setQ} placeholder={placeholder} placeholderTextColor={colors.textFaint} style={[styles.searchInput, { outlineStyle: 'none' } as object]} autoCapitalize="none" autoCorrect={false} />
         {loading ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
       </View>
       {results.slice(0, 6).map((a) => {
         const on = selected.includes(a.deezer_id);
         return (
-          <Pressable key={a.deezer_id} testID={`taste-artist-${a.deezer_id}`} onPress={() => onPick(a)} disabled={on} style={styles.row} accessibilityRole="button" accessibilityLabel={a.name}>
+          <Pressable key={a.deezer_id} testID={`taste-artist-${a.deezer_id}`} onPress={() => { onPick(a); setQ(''); setResults([]); inputRef.current?.focus(); }} disabled={on} style={styles.row} accessibilityRole="button" accessibilityLabel={a.name}>
             {a.picture ? <Image source={{ uri: a.picture }} style={styles.rowPic} /> : <View style={[styles.rowPic, { backgroundColor: colors.surface }]} />}
             <Text style={styles.rowName} numberOfLines={1}>
               {a.name}

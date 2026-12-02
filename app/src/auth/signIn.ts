@@ -69,9 +69,28 @@ export async function signInWithApple() {
 
 // 3) Google (native, iOS + Android). Requires a development build and the
 //    client ids in .env.local; hidden otherwise.
-export const isGoogleConfigured = Boolean(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) && Platform.OS !== 'web';
+export const isGoogleConfigured =
+  (Boolean(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) && Platform.OS !== 'web') ||
+  (Platform.OS === 'web' && process.env.EXPO_PUBLIC_ENABLE_GOOGLE_WEB === '1');
+
+/** Web: Google through Supabase's OAuth redirect (no native module). */
+async function signInWithGoogleWeb() {
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * Turn a guest account into a Google account without losing anything
+ * (Supabase identity linking). Web only for now.
+ */
+export async function linkGoogle() {
+  const { error } = await supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: `${window.location.origin}/settings` } });
+  if (error) throw error;
+}
 
 export async function signInWithGoogle() {
+  if (Platform.OS === 'web') return signInWithGoogleWeb();
   // Imported lazily so Expo Go / web never load the native module.
   const { GoogleSignin, isSuccessResponse } = await import('@react-native-google-signin/google-signin');
   GoogleSignin.configure({

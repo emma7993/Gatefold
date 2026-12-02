@@ -41,6 +41,7 @@ export default function AddToCollection() {
   const [rating, setRating] = useState<number | null>(null);
   const [review, setReview] = useState('');
   const [formats, setFormats] = useState<Set<Format>>(new Set());
+  const [bought, setBought] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
@@ -93,6 +94,7 @@ export default function AddToCollection() {
       setRating(s.rating);
       setReview(s.review?.body ?? '');
       setFormats(owned);
+      setBought(owned.size > 0);
       setSelected(new Set(custom.filter((c) => c.has_album).map((c) => c.id)));
       setListenLater(params.rateLater === '1' || (inQueue && !s.rating));
       const already = custom.some((c) => c.has_album) || s.formats.length > 0;
@@ -224,34 +226,65 @@ export default function AddToCollection() {
               </View>
             ) : null}
 
-            <ToggleRow label={t('add.rateLater')} hint={t('add.rateLaterHint')} value={listenLater} onValueChange={setListenLater} />
-
-            {!listenLater ? (
-              <>
-                <View style={{ gap: space.sm }}>
-                  <Text style={type.label}>{t('log.rating')}</Text>
-                  <StarsInput value={rating} onChange={setRating} />
-                </View>
-                <Field testID="review-input" label={t('log.review')} value={review} onChangeText={setReview} placeholder={t('log.reviewPlaceholder')} multiline maxLength={10000} />
-              </>
-            ) : null}
-
-            {/* Physical copy → shelf */}
-            <View style={{ gap: space.sm }}>
-              <Text style={type.label}>{t('add.physical')}</Text>
+            {/* Pregunta 1: ¿Ya lo escuchaste? */}
+            <View style={styles.question}>
+              <Text style={styles.qTitle}>{t('add.q1')}</Text>
               <View style={styles.chips}>
-                {FORMATS.map((f) => (
-                  <Chip key={f} testID={`format-${f}`} label={t(`shelf2.formats.${f}`)} selected={formats.has(f)} onPress={() => setFormats((s) => toggle(s, f))} />
-                ))}
+                <Chip testID="heard-yes" label={t('add.q1Yes')} selected={!listenLater} onPress={() => setListenLater(false)} />
+                <Chip testID="heard-no" label={t('add.q1No')} selected={listenLater} onPress={() => setListenLater(true)} />
               </View>
-              {edition ? (
-                <Text style={type.small}>
-                  {t('add.scannedEdition', { detail: [edition.format_detail, edition.country, edition.label, edition.catalog_number].filter(Boolean).join(' · ') })}
-                </Text>
+              {listenLater ? (
+                <Text style={type.small}>{t('add.rateLaterHint')}</Text>
               ) : (
-                <Text style={type.small}>{t('add.physicalHint')}</Text>
+                <>
+                  <View style={{ gap: space.sm }}>
+                    <Text style={type.label}>{t('log.rating')}</Text>
+                    <StarsInput value={rating} onChange={setRating} />
+                  </View>
+                  <Field testID="review-input" label={t('log.review')} value={review} onChangeText={setReview} placeholder={t('log.reviewPlaceholder')} multiline maxLength={10000} />
+                    <View style={{ gap: space.sm }}>
+                      <ToggleRow label={t('add.diary')} hint={t('add.diaryHint')} value={logDiary} onValueChange={setLogDiary} />
+                      {logDiary ? (
+                        <>
+                          <View style={styles.chips}>
+                            {(['today', 'yesterday', 'other'] as const).map((c) => (
+                              <Chip key={c} label={t(c === 'other' ? 'log.otherDate' : `log.${c}`)} selected={dateChoice === c} onPress={() => setDateChoice(c)} />
+                            ))}
+                          </View>
+                          {dateChoice === 'other' ? (
+                            <Field value={customDate} onChangeText={setCustomDate} placeholder={t('log.datePlaceholder')} keyboardType="numbers-and-punctuation" maxLength={10} />
+                          ) : null}
+                        </>
+                      ) : null}
+                    </View>
+                </>
               )}
-              {scanButton}
+            </View>
+
+            {/* Pregunta 2: ¿Compraste el disco? */}
+            <View style={styles.question}>
+              <Text style={styles.qTitle}>{t('add.q2')}</Text>
+              <View style={styles.chips}>
+                <Chip testID="bought-no" label={t('add.none')} selected={!bought} onPress={() => { setBought(false); setFormats(new Set()); }} />
+                <Chip testID="bought-yes" label={t('add.q2Yes')} selected={bought} onPress={() => setBought(true)} />
+              </View>
+              {bought ? (
+                <>
+                  <View style={styles.chips}>
+                    {FORMATS.map((f) => (
+                      <Chip key={f} testID={`format-${f}`} label={t(`shelf2.formats.${f}`)} selected={formats.has(f)} onPress={() => setFormats((s) => toggle(s, f))} />
+                    ))}
+                  </View>
+                  {edition ? (
+                    <Text style={type.small}>
+                      {t('add.scannedEdition', { detail: [edition.format_detail, edition.country, edition.label, edition.catalog_number].filter(Boolean).join(' · ') })}
+                    </Text>
+                  ) : (
+                    <Text style={type.small}>{t('add.physicalHint')}</Text>
+                  )}
+                  {scanButton}
+                </>
+              ) : null}
             </View>
 
             {/* Collections */}
@@ -306,25 +339,6 @@ export default function AddToCollection() {
               )}
             </View>
 
-            {/* Diary (optional) */}
-            {!listenLater ? (
-              <View style={{ gap: space.sm }}>
-                <ToggleRow label={t('add.diary')} hint={t('add.diaryHint')} value={logDiary} onValueChange={setLogDiary} />
-                {logDiary ? (
-                  <>
-                    <View style={styles.chips}>
-                      {(['today', 'yesterday', 'other'] as const).map((c) => (
-                        <Chip key={c} label={t(c === 'other' ? 'log.otherDate' : `log.${c}`)} selected={dateChoice === c} onPress={() => setDateChoice(c)} />
-                      ))}
-                    </View>
-                    {dateChoice === 'other' ? (
-                      <Field value={customDate} onChangeText={setCustomDate} placeholder={t('log.datePlaceholder')} keyboardType="numbers-and-punctuation" maxLength={10} />
-                    ) : null}
-                  </>
-                ) : null}
-              </View>
-            ) : null}
-
             {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
             <Button testID="save-album" label={updating ? t('add.update') : t('add.save')} onPress={save} loading={saving} />
           </>
@@ -361,6 +375,8 @@ const styles = StyleSheet.create({
   },
   alreadyText: { color: colors.text, fontWeight: '600', fontSize: 15 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  question: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  qTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   chip: {
     minHeight: 40,
     paddingHorizontal: space.lg,

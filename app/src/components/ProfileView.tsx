@@ -24,7 +24,7 @@ type ShelfRow = { id: string; format: string; album: { id: string; title: string
 
 export function ProfileView({ username }: { username: string }) {
   const { t } = useTranslation();
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
   const me = session?.user.id;
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -260,6 +260,17 @@ export function ProfileView({ username }: { username: string }) {
             />
           )}
         </View>
+        {follow === 'self' ? (
+          <Pressable
+            testID="open-settings"
+            accessibilityRole="button"
+            accessibilityLabel={t('settings.title')}
+            onPress={() => router.push('/settings')}
+            style={styles.shareButton}
+          >
+            <Ionicons name="settings-outline" size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('profile.share')}
@@ -332,6 +343,18 @@ export function ProfileView({ username }: { username: string }) {
           <Text style={[type.small, { textAlign: 'center' }]}>{t('profile.privateBody')}</Text>
         </View>
       )}
+      {follow === 'self' ? (
+        <Pressable
+          testID="profile-sign-out"
+          // Guests first see the warning (and "Conectar con Google") in Ajustes.
+          onPress={() => (session?.user.is_anonymous ? router.push('/settings') : signOut())}
+          style={styles.signOutRow}
+          accessibilityRole="button"
+        >
+          <Ionicons name="log-out-outline" size={18} color={colors.textMuted} />
+          <Text style={type.small}>{t('settings.signOut')}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -370,6 +393,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
+  signOutRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'center', minHeight: 44, paddingTop: space.lg },
   tab: { flex: 1, alignItems: 'center', paddingVertical: space.md, minHeight: 44, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabActive: { borderBottomColor: colors.accent },
   tabText: { color: colors.textMuted, fontWeight: '600', fontSize: 13 },

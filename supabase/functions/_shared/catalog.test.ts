@@ -103,7 +103,7 @@ test('importAlbum builds album, tracklist, edition and links from real responses
   assert.equal(imp.album.tracklist.length, 12);
   assert.deepEqual(imp.album.tracklist[0], { disc: 1, pos: 1, number: '1', title: 'Hasta la raíz', length_ms: 221000 });
   assert.ok(imp.album.genres.includes('folk pop'));
-  assert.match(imp.album.cover_url ?? '', /coverartarchive\.org\/release-group\/9aa5eade.*front-500$/);
+  assert.match(imp.album.cover_url ?? '', /dzcdn\.net/, 'fast Deezer CDN cover preferred over Cover Art Archive');
 
   assert.equal(imp.release?.country, 'XW', 'tracklist comes from the worldwide edition');
   assert.equal(imp.release?.barcode, null, 'the XW edition has no barcode of its own');

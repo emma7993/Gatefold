@@ -264,7 +264,7 @@ export function searchUrl(platform: Platform, artist: string, title: string): st
   }
 }
 
-type Candidate = { title: string; artist: string; url: string; id?: string | null; cover?: string | null };
+type Candidate = { title: string; artist: string; url: string; id?: string | null; cover?: string | null; thumb?: string | null };
 
 /**
  * Pick the store album that is really this album. The artist must match; the
@@ -286,7 +286,7 @@ export function bestMatch(candidates: Candidate[], title: string, artist: string
 }
 
 type ItunesResult = { collectionName: string; artistName: string; collectionViewUrl: string; collectionId: number; artworkUrl100?: string };
-type DeezerAlbum = { id: number; title: string; link: string; artist: { name: string }; cover_xl?: string; error?: unknown };
+type DeezerAlbum = { id: number; title: string; link: string; artist: { name: string }; cover_xl?: string; cover_medium?: string; error?: unknown };
 
 async function appleMatch(http: Http, title: string, artist: string, barcode: string | null): Promise<Candidate | null> {
   const toCandidate = (r: ItunesResult): Candidate => ({
@@ -305,7 +305,7 @@ async function appleMatch(http: Http, title: string, artist: string, barcode: st
 }
 
 async function deezerMatch(http: Http, title: string, artist: string, barcode: string | null): Promise<Candidate | null> {
-  const toCandidate = (d: DeezerAlbum): Candidate => ({ title: d.title, artist: d.artist?.name ?? '', url: d.link, id: String(d.id), cover: d.cover_xl ?? null });
+  const toCandidate = (d: DeezerAlbum): Candidate => ({ title: d.title, artist: d.artist?.name ?? '', url: d.link, id: String(d.id), cover: d.cover_xl ?? null, thumb: d.cover_medium ?? null });
   if (barcode) {
     const byUpc = await getJson<DeezerAlbum>(http, `https://api.deezer.com/album/upc:${barcode}`);
     if (!byUpc.error && byUpc.link) {
@@ -318,7 +318,7 @@ async function deezerMatch(http: Http, title: string, artist: string, barcode: s
   return bestMatch((search.data ?? []).map(toCandidate), title, artist);
 }
 
-export type LinkResolution = { links: Record<Platform, ResolvedLink>; coverFallback: string | null };
+export type LinkResolution = { links: Record<Platform, ResolvedLink>; coverFallback: string | null; coverThumb: string | null };
 
 export async function resolveLinks(
   http: Http,
@@ -341,7 +341,7 @@ export async function resolveLinks(
   for (const p of PLATFORMS) {
     links[p] = found[p] ?? { url: searchUrl(p, input.artist, input.title), source: 'search', is_search_fallback: true };
   }
-  return { links, coverFallback: deezer?.cover ?? apple?.cover ?? null };
+  return { links, coverFallback: deezer?.cover ?? apple?.cover ?? null, coverThumb: deezer?.thumb ?? apple?.cover ?? null };
 }
 
 export type AlbumImport = {
@@ -426,8 +426,10 @@ export async function importAlbum(http: Http, mbid: string): Promise<AlbumImport
       secondary_types: rg['secondary-types'] ?? [],
       release_date: date,
       release_date_precision: precision,
-      cover_url: hasCover ? `${CAA}/release-group/${mbid}/front-500` : linkRes.coverFallback,
-      cover_thumb_url: hasCover ? `${CAA}/release-group/${mbid}/front-250` : linkRes.coverFallback,
+      // Deezer/Apple CDN covers load much faster than Cover Art Archive (which
+      // redirects to archive.org), so they win when the store album matched.
+      cover_url: linkRes.coverFallback ?? (hasCover ? `${CAA}/release-group/${mbid}/front-500` : null),
+      cover_thumb_url: linkRes.coverThumb ?? linkRes.coverFallback ?? (hasCover ? `${CAA}/release-group/${mbid}/front-250` : null),
       genres: [...(rg.genres ?? [])].sort((a, b) => (b.count ?? 0) - (a.count ?? 0)).slice(0, 6).map((g) => g.name),
       tracklist: canonical ? tracklistOf(canonical) : [],
     },

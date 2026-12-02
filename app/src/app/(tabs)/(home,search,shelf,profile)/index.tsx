@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 import type { SearchResult } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
-type Section = { key: 'artists_new' | 'related' | 'genre' | 'charts' | 'recent'; label?: string; albums: SearchResult[] };
+type Section = { key: 'artists_new' | 'related' | 'for_you' | 'genre' | 'charts' | 'recent'; label?: string; albums: SearchResult[] };
 type Feed = { has_taste: boolean; sections: Section[] };
 
 // Inicio: records picked from the person's questionnaire (home-feed).

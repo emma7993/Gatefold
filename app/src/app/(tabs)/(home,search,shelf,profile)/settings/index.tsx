@@ -4,6 +4,7 @@ import { Alert, Platform as RNPlatform, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { linkGoogle } from '@/auth/signIn';
 import { Button, Choice, Field, Screen, Section, ToggleRow } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -12,7 +13,32 @@ import { colors, space, type } from '@/theme';
 
 export default function Settings() {
   const { t } = useTranslation();
-  const { profile, refreshProfile, signOut } = useAuth();
+  const { profile, refreshProfile, signOut, session } = useAuth();
+  const isGuest = Boolean(session?.user.is_anonymous);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  async function connectGoogle() {
+    setLinkError(null);
+    try {
+      await linkGoogle();
+    } catch (e) {
+      const msg = (e as { message?: string }).message ?? '';
+      setLinkError(/provider|not enabled|disabled|linking/i.test(msg) ? t('settings.googleNotReady') : friendlyError(e));
+    }
+  }
+
+  function confirmSignOut() {
+    if (!isGuest) return signOut();
+    if (RNPlatform.OS === 'web') {
+      // eslint-disable-next-line no-alert
+      if (window.confirm(t('settings.guestSignOutConfirm'))) signOut();
+      return;
+    }
+    Alert.alert(t('settings.signOut'), t('settings.guestSignOutConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.signOut'), style: 'destructive', onPress: signOut },
+    ]);
+  }
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [location, setLocation] = useState(profile?.location ?? '');
@@ -97,7 +123,15 @@ export default function Settings() {
       <Button variant="secondary" label={t('taste.edit')} onPress={() => router.push('/taste-edit')} />
 
       <Section title={t('settings.account')}>
-        <Button variant="secondary" label={t('settings.signOut')} onPress={signOut} />
+        {isGuest ? (
+          <View style={{ gap: space.sm }}>
+            <Text style={type.body}>{t('settings.guestTitle')}</Text>
+            <Text style={type.small}>{t('settings.guestBody')}</Text>
+            {RNPlatform.OS === 'web' ? <Button testID="link-google" label={t('settings.linkGoogle')} onPress={connectGoogle} /> : null}
+            {linkError ? <Text style={[type.small, { color: colors.star }]}>{linkError}</Text> : null}
+          </View>
+        ) : null}
+        <Button testID="sign-out" variant="secondary" label={t('settings.signOut')} onPress={confirmSignOut} />
         <Button variant="danger" label={t('settings.deleteAccount')} onPress={confirmDelete} />
       </Section>
       <Text style={[type.small, { color: colors.textFaint, textAlign: 'center' }]}>@{profile.username} · Gatefold 0.1.0</Text>

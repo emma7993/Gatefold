@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
@@ -15,17 +15,30 @@ export function AlbumPicker({
   onPick,
   busyMbid,
   autoFocus = false,
+  clearOnPick = false,
 }: {
   placeholder: string;
   hint?: string;
   onPick: (r: SearchResult) => void;
   busyMbid?: string | null;
   autoFocus?: boolean;
+  /** Empty the box after a pick so the next search can be typed right away. */
+  clearOnPick?: boolean;
 }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const req = useRef(0);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  function pick(r: SearchResult) {
+    onPick(r);
+    if (clearOnPick) {
+      setQ('');
+      setResults([]);
+      inputRef.current?.focus();
+    }
+  }
 
   useEffect(() => {
     const query = q.trim();
@@ -50,6 +63,7 @@ export function AlbumPicker({
       <View style={styles.box}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
+          ref={inputRef}
           testID="picker-input"
           value={q}
           onChangeText={setQ}
@@ -69,7 +83,7 @@ export function AlbumPicker({
         <Pressable
           key={albumKey(r)}
           testID={`pick-${albumKey(r)}`}
-          onPress={() => onPick(r)}
+          onPress={() => pick(r)}
           disabled={Boolean(busyMbid)}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"

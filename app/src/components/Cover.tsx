@@ -22,6 +22,7 @@ export function Cover({ uri, size, radius = 3, style, label }: { uri?: string | 
           contentFit="cover"
           transition={150}
           recyclingKey={uri!}
+          cachePolicy="memory-disk"
           onError={() => setFailed(true)}
           accessibilityIgnoresInvertColors
         />
