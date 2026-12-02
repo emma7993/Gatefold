@@ -47,6 +47,7 @@ export type AlbumHit = {
   secondary_types: string[];
   cover_thumb_url: string | null;
   cover_url: string | null;
+  artist_deezer_id?: number | null;
 };
 export type ArtistHit = { deezer_id: number; name: string; picture: string | null; fans: number };
 export type TrackHit = {
@@ -74,6 +75,7 @@ export function toAlbumHit(a: DzAlbum, artistName?: string): AlbumHit {
     secondary_types: a.record_type === 'compile' ? ['Compilation'] : [],
     cover_thumb_url: a.cover_medium ?? null,
     cover_url: a.cover_xl ?? null,
+    artist_deezer_id: a.artist?.id ?? null,
   };
 }
 
@@ -244,4 +246,90 @@ export async function newestAlbums(http: Http, id: number, name: string, n = 2):
   const d = await getJson<{ data?: DzAlbum[] }>(http, `${DZ}/artist/${id}/albums?limit=25`).catch(() => ({ data: [] }));
   const { albums, eps } = splitArtistAlbums(name, d.data ?? []);
   return [...albums, ...eps].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, n);
+}
+
+// ---------------------------------------------------------------------------
+// Recommendations ("Recomendados para ti"), stage 1: artist graph.
+//
+//   seeds      favourite artists, artists of favourite/high-rated albums,
+//              "Más como este" taps, what the person collects (lighter)
+//   negatives  artists of albums rated ≤ 2★ and "No me interesa" taps
+//   candidates artists related to the seeds; an artist related to several
+//              seeds wins (shared taste), earlier in a related list counts more
+//   pick       each candidate's most-loved real album (most fans; no
+//              compilations, best-ofs, live, karaoke, instrumentals, singles)
+
+export type Seed = { deezer_id: number; name: string; weight: number };
+export type Candidate = { artist: ArtistHit; score: number; because: string };
+
+const NOT_AN_ALBUM =
+  /\b(best of|greatest hits|grandes [eé]xitos|the very best|hits|essentials?|anthology|antolog[ií]a|collection|colecci[oó]n|live|en vivo|ao vivo|unplugged|remix(es)?|karaoke|instrumentals?|a ?cappella|lullaby|8-bit|tribute|tributo|covers)\b/i;
+
+export function scoreCandidates(
+  seeds: Seed[],
+  relatedBySeed: Map<number, ArtistHit[]>,
+  negatives: Set<number>,
+  exclude: Set<number>,
+): Candidate[] {
+  const acc = new Map<number, { artist: ArtistHit; score: number; seeds: number; best: { name: string; s: number } }>();
+  for (const seed of seeds) {
+    const related = relatedBySeed.get(seed.deezer_id) ?? [];
+    related.forEach((a, rank) => {
+      if (negatives.has(a.deezer_id) || exclude.has(a.deezer_id)) return;
+      const s = seed.weight * (1 - rank / Math.max(related.length, 1)) + 0.15 * seed.weight;
+      const cur = acc.get(a.deezer_id) ?? { artist: a, score: 0, seeds: 0, best: { name: seed.name, s: -1 } };
+      cur.score += s;
+      cur.seeds += 1;
+      if (s > cur.best.s) cur.best = { name: seed.name, s };
+      acc.set(a.deezer_id, cur);
+    });
+  }
+  // Artists related to something the person disliked lose ground.
+  return [...acc.values()]
+    // Being related to several of your favourites is the strongest signal.
+    .map((c) => ({ artist: c.artist, score: c.score * (1 + 0.5 * (c.seeds - 1)), because: c.best.name }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** The candidate's most-loved real album (or EP), skipping what the person already has. */
+export function bestAlbum(list: DzAlbum[], artistName: string, skip: Set<number>): AlbumHit | null {
+  const real = list
+    .filter((a) => (a.record_type === 'album' || a.record_type === 'ep') && !NOT_AN_ALBUM.test(a.title) && !skip.has(a.id))
+    .sort((a, b) => (b.fans ?? 0) - (a.fans ?? 0) || (b.record_type === 'album' ? 1 : 0) - (a.record_type === 'album' ? 1 : 0));
+  return real[0] ? toAlbumHit(real[0], artistName) : null;
+}
+
+/** Run async jobs with a small concurrency limit (be gentle with Deezer's rate limit). */
+export async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await fn(items[idx]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+export async function recommendFromArtists(
+  http: Http,
+  seeds: Seed[],
+  negatives: Set<number>,
+  skipAlbums: Set<number>,
+  limit = 16,
+): Promise<(AlbumHit & { because: string; artist_deezer_id: number })[]> {
+  const topSeeds = [...seeds].sort((a, b) => b.weight - a.weight).slice(0, 8);
+  const related = await pool(topSeeds, 4, async (s) =>
+    [s.deezer_id, await getJson<{ data?: DzArtist[] }>(http, `${DZ}/artist/${s.deezer_id}/related?limit=20`).then((d) => (d.data ?? []).map(toArtistHit)).catch(() => [])] as const,
+  );
+  const seedIds = new Set(seeds.map((s) => s.deezer_id));
+  const candidates = scoreCandidates(topSeeds, new Map(related), negatives, seedIds).slice(0, limit + 4);
+  const picks = await pool(candidates, 4, async (c) => {
+    const d = await getJson<{ data?: DzAlbum[] }>(http, `${DZ}/artist/${c.artist.deezer_id}/albums?limit=50`).catch(() => ({ data: [] }));
+    const album = bestAlbum(d.data ?? [], c.artist.name, skipAlbums);
+    return album ? { ...album, because: c.because, artist_deezer_id: c.artist.deezer_id } : null;
+  });
+  return picks.filter((p): p is NonNullable<typeof p> => Boolean(p)).slice(0, limit);
 }

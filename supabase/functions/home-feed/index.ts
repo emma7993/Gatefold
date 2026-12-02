@@ -1,23 +1,21 @@
-// Personalized home: newest from your artists, artists like them, what's hot
-// in your genres, global charts and what just arrived on Gatefold.
-// Built from the person's questionnaire (user_taste); cached 6 h per person.
-import { chartAlbums, dedupeAlbums, newestAlbums, relatedArtists, type AlbumHit } from '../_shared/deezer.ts';
+// Personalized home.
+//   for_you      "Recomendados para ti": artist graph from what the person likes
+//                (favourite artists & albums, ≥4★, "Más como este", collections),
+//                minus what they dislike (≤2★, "No me interesa").
+//   artists_new  newest from favourite artists
+//   genre        most played in their genres (noise filtered)
+//   charts       global most played
+//   recent       their own recently added records
+// Cached per person; the cache key changes whenever their signals change.
+import { chartAlbums, dedupeAlbums, newestAlbums, recommendFromArtists, type AlbumHit, type Seed } from '../_shared/deezer.ts';
 import { adminClient, cors, json } from '../_shared/http.ts';
 
-type Section = { key: 'artists_new' | 'related' | 'for_you' | 'genre' | 'charts' | 'recent'; label?: string; albums: (AlbumHit & { id: string | null })[] };
-type Taste = { genres: { id: number; name: string }[]; artists: { deezer_id: number; name: string }[]; updated_at: string };
+type Section = { key: 'for_you' | 'artists_new' | 'genre' | 'charts' | 'recent'; label?: string; albums: (AlbumHit & { id?: string | null; because?: string })[] };
+type Taste = { genres: { id: number; name: string }[]; artists: { deezer_id: number; name: string }[]; album_ids: string[]; updated_at: string };
+type MyAlbum = { id: string; deezer_id: number | null; title: string; artist_credit: string; release_date: string | null; primary_type: string; cover_thumb_url: string | null; cover_url: string | null };
+type AlbumArtists = { id: string; deezer_id: number | null; album_artists: { artist: { deezer_id: number | null; name: string } | null }[] };
 
-// Album genres (Deezer/MusicBrainz names, any language) → Deezer genre id + Spanish label.
-const GENRE_IDS: [RegExp, number, string][] = [
-  [/rap|hip ?hop/, 116, 'Rap/Hip Hop'], [/reggaet/, 122, 'Reggaeton'], [/r&b|rnb|rhythm/, 165, 'R&B'],
-  [/soul|funk/, 169, 'Soul & Funk'], [/alternativ|indie/, 85, 'Alternativo'], [/metal/, 464, 'Metal'],
-  [/rock/, 152, 'Rock'], [/dance|house|disco/, 113, 'Dance'], [/electr|techno|ambient/, 106, 'Electro'],
-  [/jazz/, 129, 'Jazz'], [/blues/, 153, 'Blues'], [/folk|singer/, 466, 'Folk'], [/reggae/, 144, 'Reggae'],
-  [/cumbia/, 71, 'Cumbia'], [/salsa/, 67, 'Salsa'], [/mexican|ranchera|regional|norte/, 65, 'Música mexicana'],
-  [/latin|latino/, 197, 'Latino'], [/country/, 84, 'Country'], [/classical|clásica/, 98, 'Clásica'],
-  [/brazil|bossa|mpb|brasil/, 75, 'Música brasileña'], [/soundtrack|bandas sonoras|película/, 173, 'Bandas sonoras'], [/pop/, 132, 'Pop'],
-];
-const genreOf = (name: string) => GENRE_IDS.find(([re]) => re.test(name.toLowerCase()));
+const NOISY = /\b(best of|greatest hits|grandes [eé]xitos|hits|essentials?|karaoke|instrumentals?|lullaby|8-bit)\b/i;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -27,61 +25,95 @@ Deno.serve(async (req) => {
   const { data: auth } = jwt.split('.').length === 3 ? await db.auth.getUser(jwt) : { data: { user: null } };
   const uid = auth.user?.id ?? null;
 
-  const { data: taste } = uid ? await db.from('user_taste').select('genres, artists, updated_at').eq('user_id', uid).maybeSingle<Taste>() : { data: null };
-  const bucket = Math.floor(Date.now() / (6 * 3600_000));
-  // The key changes when the person edits their taste, so new answers show at once.
-  const tasteVersion = taste?.updated_at ? new Date(taste.updated_at).getTime() : 0;
-  const key = `home:${uid ?? 'anon'}:${bucket}:${tasteVersion}`;
+  // Everything that tells us about this person's taste.
+  const [{ data: taste }, mine, { data: ratings }, { data: feedback }] = uid
+    ? await Promise.all([
+        db.from('user_taste').select('genres, artists, album_ids, updated_at').eq('user_id', uid).maybeSingle<Taste>(),
+        db
+          .from('collection_albums')
+          .select('created_at, collections!inner(owner_id), album:albums(id, deezer_id, title, artist_credit, release_date, primary_type, cover_thumb_url, cover_url)')
+          .eq('collections.owner_id', uid)
+          .order('created_at', { ascending: false })
+          .limit(60),
+        db.from('ratings').select('album_id, value, updated_at').eq('user_id', uid).order('updated_at', { ascending: false }).limit(200),
+        db.from('rec_feedback').select('deezer_album_id, deezer_artist_id, kind, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(300),
+      ])
+    : [{ data: null }, { data: [] }, { data: [] }, { data: [] }];
 
-  // What this person actually adds (collections, shelf, ratings) — newest first.
-  const mine = uid
-    ? await db
-        .from('collection_albums')
-        .select('created_at, collections!inner(owner_id), album:albums(id, deezer_id, title, artist_credit, release_date, primary_type, genres, cover_thumb_url, cover_url)')
-        .eq('collections.owner_id', uid)
-        .order('created_at', { ascending: false })
-        .limit(40)
-    : { data: [] };
-  const myAlbums = dedupeById(((mine.data ?? []) as unknown as { album: MyAlbum | null }[]).map((r) => r.album).filter(Boolean) as MyAlbum[]);
+  const mineRows = (mine.data ?? []) as unknown as { created_at: string; album: MyAlbum | null }[];
+  const myAlbums = dedupeById(mineRows.map((r) => r.album).filter(Boolean) as MyAlbum[]);
+
+  const version = [
+    taste?.updated_at ?? '',
+    mineRows[0]?.created_at ?? '',
+    ratings?.[0]?.updated_at ?? '',
+    feedback?.[0]?.created_at ?? '',
+    ratings?.length ?? 0,
+    feedback?.length ?? 0,
+  ].join('|');
+  const bucket = Math.floor(Date.now() / (6 * 3600_000));
+  const key = `home:${uid ?? 'anon'}:${bucket}:${hash(version)}`;
   const { data: cached } = await db.from('catalog_search_cache').select('results').eq('q', key).maybeSingle();
 
   let sections: Section[] | null = cached?.results ?? null;
   if (!sections) {
-    const artists = (taste?.artists ?? []).slice(0, 6);
-    const genres = (taste?.genres ?? []).filter((g) => g.id).slice(0, 3);
-
-    // "Para ti": genres weighted by the questionnaire (×3) and by what they add (×1 per album).
-    const weight = new Map<number, { n: number; label: string }>();
-    for (const g of taste?.genres ?? []) weight.set(g.id, { n: (weight.get(g.id)?.n ?? 0) + 3, label: g.name });
-    for (const a of myAlbums) for (const name of a.genres ?? []) {
-      const hit = genreOf(name);
-      if (hit) weight.set(hit[1], { n: (weight.get(hit[1])?.n ?? 0) + 1, label: weight.get(hit[1])?.label ?? hit[2] });
+    // Artists behind favourite albums, high/low ratings and collections.
+    const favIds = taste?.album_ids ?? [];
+    const liked = (ratings ?? []).filter((r) => r.value >= 8).map((r) => r.album_id);
+    const disliked = (ratings ?? []).filter((r) => r.value <= 4).map((r) => r.album_id);
+    const collected = myAlbums.map((a) => a.id);
+    const albumIds = [...new Set([...favIds, ...liked, ...disliked, ...collected])];
+    const { data: withArtists } = albumIds.length
+      ? await db.from('albums').select('id, deezer_id, album_artists(artist:artists(deezer_id, name))').in('id', albumIds)
+      : { data: [] };
+    const artistOf = new Map<string, { deezer_id: number; name: string }>();
+    for (const a of (withArtists ?? []) as unknown as AlbumArtists[]) {
+      const ar = a.album_artists.find((x) => x.artist?.deezer_id)?.artist;
+      if (ar?.deezer_id) artistOf.set(a.id, { deezer_id: ar.deezer_id, name: ar.name });
     }
-    const topGenres = [...weight.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 3);
-    const seedArtist = artists[0];
 
-    const [forYou, fromArtists, related, byGenre, charts] = await Promise.all([
-      Promise.all(topGenres.map(([id]) => chartAlbums(fetch, id, 8))).then((lists) => {
-        // interleave so every top genre shows up early
-        const out: AlbumHit[] = [];
-        for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) out.push(l[i]);
-        const have = new Set(myAlbums.map((a) => a.deezer_id));
-        return dedupeAlbums(out).filter((a) => !have.has(a.deezer_id)).slice(0, 16);
-      }),
-      Promise.all(artists.map((a) => newestAlbums(fetch, a.deezer_id, a.name, 2))).then((l) => l.flat()),
-      seedArtist
-        ? relatedArtists(fetch, seedArtist.deezer_id, 6).then((rs) => Promise.all(rs.map((r) => newestAlbums(fetch, r.deezer_id, r.name, 1))).then((l) => l.flat()))
-        : Promise.resolve([] as AlbumHit[]),
-      Promise.all(genres.filter((g) => !topGenres.slice(0, 1).some(([id]) => id === g.id)).map((g) => chartAlbums(fetch, g.id, 12).then((albums) => ({ g, albums })))),
-      chartAlbums(fetch, 0, 12),
+    const seeds = new Map<number, Seed>();
+    const addSeed = (id: number | null | undefined, name: string, w: number) => {
+      if (!id) return;
+      const cur = seeds.get(id);
+      seeds.set(id, { deezer_id: id, name: cur?.name ?? name, weight: (cur?.weight ?? 0) + w });
+    };
+    for (const a of taste?.artists ?? []) addSeed(a.deezer_id, a.name, 3);
+    for (const id of favIds) addSeed(artistOf.get(id)?.deezer_id, artistOf.get(id)?.name ?? '', 2);
+    for (const id of liked) addSeed(artistOf.get(id)?.deezer_id, artistOf.get(id)?.name ?? '', 2);
+    for (const f of feedback ?? []) if (f.kind === 'more') addSeed(f.deezer_artist_id, '', 2.5);
+    for (const id of collected) addSeed(artistOf.get(id)?.deezer_id, artistOf.get(id)?.name ?? '', 1);
+    // A "Más como este" seed without a name borrows it from any other source.
+    const named = [...seeds.values()].filter((s) => s.name);
+
+    const negatives = new Set<number>([
+      ...disliked.map((id) => artistOf.get(id)?.deezer_id).filter((x): x is number => Boolean(x)),
+      ...(feedback ?? []).filter((f) => f.kind === 'less' && f.deezer_artist_id).map((f) => Number(f.deezer_artist_id)),
+    ]);
+    const skipAlbums = new Set<number>([
+      ...myAlbums.map((a) => a.deezer_id).filter((x): x is number => Boolean(x)),
+      ...(feedback ?? []).map((f) => Number(f.deezer_album_id)),
     ]);
 
+    const favArtists = (taste?.artists ?? []).slice(0, 4);
+    const genres = (taste?.genres ?? []).filter((g) => g.id).slice(0, 2);
+
+    const [forYou, fromArtists, byGenre, charts] = await Promise.all([
+      seeds.size ? recommendFromArtists(fetch, [...seeds.values()].map((s) => ({ ...s, name: s.name || named[0]?.name || '' })), negatives, skipAlbums, 16) : Promise.resolve([]),
+      Promise.all(favArtists.map((a) => newestAlbums(fetch, a.deezer_id, a.name, 2))).then((l) => l.flat()),
+      Promise.all(genres.map((g) => chartAlbums(fetch, g.id, 16).then((albums) => ({ g, albums })))),
+      chartAlbums(fetch, 0, 16),
+    ]);
+    const clean = (list: AlbumHit[]) => dedupeAlbums(list).filter((a) => !NOISY.test(a.title) && !skipAlbums.has(a.deezer_id)).slice(0, 12);
+
     sections = [];
-    if (forYou.length) sections.push({ key: 'for_you', albums: forYou as Section['albums'] });
-    if (fromArtists.length) sections.push({ key: 'artists_new', albums: dedupeAlbums(fromArtists.sort((a, b) => (b.year ?? 0) - (a.year ?? 0))) as Section['albums'] });
-    if (related.length) sections.push({ key: 'related', label: seedArtist.name, albums: dedupeAlbums(related) as Section['albums'] });
-    for (const { g, albums } of byGenre) if (albums.length) sections.push({ key: 'genre', label: g.name, albums: albums as Section['albums'] });
-    if (charts.length) sections.push({ key: 'charts', albums: charts as Section['albums'] });
+    if (forYou.length) sections.push({ key: 'for_you', albums: forYou });
+    if (fromArtists.length) sections.push({ key: 'artists_new', albums: clean(fromArtists.sort((a, b) => (b.year ?? 0) - (a.year ?? 0))) });
+    for (const { g, albums } of byGenre) {
+      const list = clean(albums);
+      if (list.length) sections.push({ key: 'genre', label: g.name, albums: list });
+    }
+    if (charts.length) sections.push({ key: 'charts', albums: clean(charts) });
     await db.from('catalog_search_cache').upsert({ q: key, results: sections, fetched_at: new Date().toISOString() });
   }
 
@@ -94,7 +126,7 @@ Deno.serve(async (req) => {
     out.push({
       key: 'recent',
       albums: myAlbums.slice(0, 12).map((a) => ({
-        id: a.id, deezer_id: a.deezer_id, mbid: null, title: a.title, artist_credit: a.artist_credit,
+        id: a.id, deezer_id: a.deezer_id ?? 0, mbid: null, title: a.title, artist_credit: a.artist_credit,
         year: a.release_date ? Number(String(a.release_date).slice(0, 4)) : null,
         primary_type: a.primary_type === 'ep' ? 'ep' : a.primary_type === 'single' ? 'single' : 'album',
         secondary_types: [], cover_thumb_url: a.cover_thumb_url, cover_url: a.cover_url,
@@ -104,8 +136,13 @@ Deno.serve(async (req) => {
   return json({ has_taste: Boolean(taste), sections: out });
 });
 
-type MyAlbum = { id: string; deezer_id: number; title: string; artist_credit: string; release_date: string | null; primary_type: string; genres: string[]; cover_thumb_url: string | null; cover_url: string | null };
 function dedupeById(list: MyAlbum[]) {
   const seen = new Set<string>();
   return list.filter((a) => (seen.has(a.id) ? false : (seen.add(a.id), true)));
+}
+
+function hash(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
 }

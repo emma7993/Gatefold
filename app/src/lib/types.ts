@@ -68,6 +68,9 @@ export type SearchResult = {
   mbid?: string | null;
   deezer_id?: number | null;
   cover_url?: string | null;
+  /** Recommendations: why it shows up, and its artist (for feedback). */
+  because?: string;
+  artist_deezer_id?: number | null;
   title: string;
   artist_credit: string;
   year: number | null;

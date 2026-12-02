@@ -44,3 +44,42 @@ test('artist page: newest first, no instrumental versions', () => {
   assert.ok(titles.indexOf('Ventura') < titles.indexOf('Oxnard'), 'newest first');
   assert.ok(eps.every((e) => e.primary_type === 'ep'));
 });
+
+import { bestAlbum, scoreCandidates } from './deezer.ts';
+
+test('recommendations: artists shared by several of your favourites rank first', () => {
+  const rel = (f: string) => fx(f).data.map(toArtistHit);
+  const related = new Map([
+    [6474027, rel('dz-related-6474027.json')],
+    [2056, rel('dz-related-erykah.json')],
+  ]);
+  const seeds = [
+    { deezer_id: 6474027, name: 'Anderson .Paak', weight: 3 },
+    { deezer_id: 2056, name: 'Erykah Badu', weight: 3 },
+  ];
+  const ranked = scoreCandidates(seeds, related, new Set(), new Set([6474027, 2056]));
+  const top5 = ranked.slice(0, 5).map((c) => c.artist.name);
+  const shared = ['NxWorries', 'Terrace Martin', 'The Internet', 'Masego', 'Thundercat'];
+  assert.ok(top5.filter((n) => shared.includes(n)).length >= 4, top5.join(', '));
+  assert.ok(!ranked.some((c) => c.artist.name === 'Anderson .Paak'), 'seeds themselves are not recommended');
+});
+
+test('recommendations: disliked artists never show up', () => {
+  const related = new Map([[6474027, fx('dz-related-6474027.json').data.map(toArtistHit)]]);
+  const nx = related.get(6474027)![0];
+  const ranked = scoreCandidates([{ deezer_id: 6474027, name: 'Anderson .Paak', weight: 3 }], related, new Set([nx.deezer_id]), new Set());
+  assert.ok(!ranked.some((c) => c.artist.deezer_id === nx.deezer_id));
+});
+
+test('best album = most-loved real album, skipping singles and what you already have', () => {
+  const list = fx('dz-candidate-albums.json').data;
+  assert.equal(bestAlbum(list, 'The Internet', new Set())?.title, 'Ego Death');
+  const egoDeath = list.find((a: { title: string }) => a.title === 'Ego Death').id;
+  assert.equal(bestAlbum(list, 'The Internet', new Set([egoDeath]))?.title, 'Hive Mind', 'already owned → next best');
+  const fake = [
+    { id: 1, title: 'Greatest Hits', record_type: 'album', fans: 99999 },
+    { id: 2, title: 'Live at Red Rocks', record_type: 'album', fans: 50000 },
+    { id: 3, title: 'Real Album', record_type: 'album', fans: 10 },
+  ];
+  assert.equal(bestAlbum(fake as never, 'X', new Set())?.title, 'Real Album', 'no best-ofs or live albums');
+});

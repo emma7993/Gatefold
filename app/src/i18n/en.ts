@@ -89,7 +89,11 @@ const en: Strings = {
     genre: 'Most played in {{label}}',
     charts: 'Most played',
     recent: 'Your recently added',
-    for_you: 'Most played for you',
+    for_you: 'Recommended for you',
+    because: 'Because you like {{name}}',
+    more: 'More like this',
+    less: 'Not interested',
+    noted: 'Noted',
   },
   search: {
     placeholder: 'Albums, artists or people',

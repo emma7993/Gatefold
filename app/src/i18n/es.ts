@@ -94,7 +94,11 @@ const es = {
     genre: 'Lo más escuchado en {{label}}',
     charts: 'Lo más escuchado',
     recent: 'Tus recién agregados',
-    for_you: 'Lo más escuchado para ti',
+    for_you: 'Recomendados para ti',
+    because: 'Porque te gusta {{name}}',
+    more: 'Más como este',
+    less: 'No me interesa',
+    noted: 'Anotado',
   },
   search: {
     placeholder: 'Álbumes, artistas o personas',
