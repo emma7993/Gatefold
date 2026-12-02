@@ -508,5 +508,12 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+
+  // Catalog functions are public (search works before signing in, and the
+  // public web pages use them). Input is validated inside each function.
+  "functions": {
+    "catalog-search": { "verify_jwt": false },
+    "catalog-album": { "verify_jwt": false }
   }
 }

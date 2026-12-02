@@ -88,6 +88,7 @@ function RootStack() {
 
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="album/[id]" options={{ headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false }} />
         <Stack.Screen name="u/[username]" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
       </Stack.Protected>

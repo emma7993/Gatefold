@@ -1,5 +1,5 @@
 -- Gatefold · instalación completa para el SQL Editor de Supabase
--- Generado de supabase/migrations + seed.sql. Pégalo completo y presiona Run (una sola vez).
+-- Generado de supabase/migrations. Pégalo completo y presiona Run (una sola vez).
 
 
 -- ===== 20261201000100_base.sql =====
@@ -1566,12 +1566,15 @@ grant execute on function
   public.excerpt(text)
 to anon, authenticated, service_role;
 
--- ===== seed.sql =====
--- Local development seed (supabase db reset). Catalog rows only; real albums
--- arrive through the catalog Edge Functions (MusicBrainz) in the next block.
-insert into public.albums (title, artist_credit, primary_type, release_date, release_date_precision, genres) values
-  ('Re', 'Café Tacvba', 'album', '1994-01-01', 'year', '{rock en español,alternative}'),
-  ('Hasta la Raíz', 'Natalia Lafourcade', 'album', '2015-03-17', 'day', '{pop,folk}'),
-  ('El Mal Querer', 'Rosalía', 'album', '2018-11-02', 'day', '{flamenco,pop}'),
-  ('Kind of Blue', 'Miles Davis', 'album', '1959-08-17', 'day', '{jazz,modal jazz}')
-on conflict do nothing;
+-- ===== 20261201001000_catalog_search_cache.sql =====
+-- Gatefold · 10 · cache of MusicBrainz searches (Edge Functions only)
+
+create table public.catalog_search_cache (
+  q           text primary key,       -- normalized query
+  results     jsonb not null,
+  fetched_at  timestamptz not null default now()
+);
+
+alter table public.catalog_search_cache enable row level security;
+-- No policies: only service_role (Edge Functions) reads and writes it.
+grant all on public.catalog_search_cache to service_role;

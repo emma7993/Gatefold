@@ -32,4 +32,44 @@ export type Album = {
   cover_thumb_url: string | null;
 };
 
+export type Track = { disc: number; pos: number; number: string; title: string; length_ms: number | null };
+
+export type AlbumLink = {
+  platform: Platform;
+  url: string;
+  source: string;
+  is_search_fallback: boolean;
+};
+
+export type AlbumStats = {
+  ratings_count: number;
+  ratings_sum: number;
+  ratings_hist: number[];
+  listens_count: number;
+  reviews_count: number;
+  collectors_count: number;
+};
+
+export type AlbumDetail = Album & {
+  primary_type: 'album' | 'ep' | 'single' | 'broadcast' | 'other';
+  secondary_types: string[];
+  release_date_precision: 'year' | 'month' | 'day' | null;
+  genres: string[];
+  tracklist: Track[];
+  album_links: AlbumLink[];
+  album_stats: AlbumStats | AlbumStats[] | null;
+};
+
+/** One row of catalog-search. `id` is set when the album is already in our catalog. */
+export type SearchResult = {
+  id: string | null;
+  mbid: string;
+  title: string;
+  artist_credit: string;
+  year: number | null;
+  primary_type: string;
+  secondary_types: string[];
+  cover_thumb_url: string | null;
+};
+
 export type FollowState = 'self' | 'following' | 'requested' | 'none';

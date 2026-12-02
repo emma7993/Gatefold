@@ -33,6 +33,8 @@ export function Gatefold({
   insideRight,
   recordLabel,
   onPress,
+  closedScale = 1,
+  accessibilityLabel,
 }: {
   size?: number;
   progress?: Animated.Value;
@@ -44,6 +46,9 @@ export function Gatefold({
   insideRight?: ReactNode;
   recordLabel?: string;
   onPress?: () => void;
+  /** Show the closed cover larger; it shrinks into the open spread. */
+  closedScale?: number;
+  accessibilityLabel?: string;
 }) {
   const internal = useRef(new Animated.Value(0)).current;
   const p = progress ?? internal;
@@ -81,10 +86,12 @@ export function Gatefold({
   const recordX = p.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, 0, S * 0.46], extrapolate: 'clamp' });
   const recordSpin = p.interpolate({ inputRange: [0, 0.55, 1], outputRange: ['0deg', '0deg', '120deg'] });
   // Keep the visible part centered: closed shows only the right half.
-  const shiftX = p.interpolate({ inputRange: [0, 1], outputRange: [-S / 2, -S * 0.23] });
+  const k = closedScale;
+  const shiftX = p.interpolate({ inputRange: [0, 1], outputRange: [(-S / 2) * k, -S * 0.23] });
+  const scale = p.interpolate({ inputRange: [0, 1], outputRange: [k, 1] });
 
   const content = (
-    <Animated.View style={{ width: S * 2, height: S, transform: [{ translateX: shiftX }] }}>
+    <Animated.View style={{ width: S * 2, height: S, transform: [{ translateX: shiftX }, { scale }] }}>
       {/* record, tucked in the right pocket */}
       <Animated.View
         style={{
@@ -139,12 +146,12 @@ export function Gatefold({
 
   return (
     <View
-      style={{ width: S * 2, height: S, alignItems: 'center' }}
+      style={{ width: S * 2, height: S * k, alignItems: 'center', justifyContent: 'center' }}
       accessibilityElementsHidden={!onPress}
       importantForAccessibility={onPress ? 'auto' : 'no-hide-descendants'}
     >
       {onPress ? (
-        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Gatefold">
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? 'Gatefold'}>
           {content}
         </Pressable>
       ) : (

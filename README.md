@@ -136,6 +136,14 @@ gatefold/
 ## Pruebas automáticas
 
 ```bash
+# lógica del catálogo (con respuestas reales guardadas en fixtures/)
+node --experimental-strip-types --test supabase/functions/_shared/catalog.test.ts
+
+# prueba en vivo contra MusicBrainz, Apple y Deezer
+NODE_USE_ENV_PROXY=1 node --experimental-strip-types scripts/try-catalog.ts "ok computer" "el mal querer"
+```
+
+```bash
 # con Docker
 npx supabase start && npx supabase test db
 
@@ -161,7 +169,7 @@ Cuando quieras que otras personas lo prueben sin tu computadora:
 ## Estado
 
 - [x] **Bloque 1 · Base**: base de datos completa con permisos, perfiles públicos y privados con solicitudes, bloqueos, reportes, acceso con Apple/Google/correo, onboarding, perfil, ajustes, eliminar cuenta, diseño gatefold.
-- [ ] Bloque 2 · Catálogo: búsqueda (MusicBrainz), página de álbum que se abre como gatefold, enlaces a plataformas.
+- [x] **Bloque 2 · Catálogo**: búsqueda de discos (MusicBrainz, reordenada por popularidad) y de personas, página de álbum que se abre como gatefold con el Lado A adentro, enlaces exactos a Apple Music y Deezer (y Spotify cuando MusicBrainz lo tiene), búsqueda directa en las demás plataformas, calificaciones y canciones.
 - [ ] Bloque 3 · Diario: registrar escucha, estrellas, reseñas, Top 4.
 - [ ] Bloque 4 · Colecciones y tarjetas para compartir.
 - [ ] Bloque 5 · Social: feed, me gusta, comentarios, notificaciones.

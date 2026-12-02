@@ -18,6 +18,8 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
 
 -- Catalog is read-only for users ----------------------------------------------
+select throws_ok($$ select * from public.catalog_search_cache $$, '42501', null,
+                 'search cache is private to the Edge Functions');
 select throws_ok($$ insert into public.albums (title, artist_credit) values ('Fake', 'Nobody') $$,
                  '42501', null, 'users cannot write the catalog');
 select is((select count(*)::int from public.search_albums('manana cuco')), 1,
