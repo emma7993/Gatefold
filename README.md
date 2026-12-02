@@ -175,6 +175,7 @@ Cuando quieras que otras personas lo prueben sin tu computadora:
 - [x] **Búsqueda tipo Spotify** (Deezer): mejor resultado, canciones, artistas, álbumes, usuarios, colecciones; discos que abren en ~1 s.
 - [x] **Inicio personalizado** con cuestionario de gustos (privado; uso publicitario solo con consentimiento explícito). Barra inferior siempre visible.
 - [ ] Bloque 4 · Colecciones: reordenar, editar, visibilidad y tarjetas para compartir.
+- Pendientes y fases posteriores (Bandcamp, Eventos y noticias, Recompensas para fans, recomendaciones etapa 2): ver `docs/02-hoja-de-ruta.md`.
 - [ ] Bloque 5 · Social: feed, me gusta, comentarios, notificaciones.
 - [ ] Bloque 6 · Estante: escáner de código de barras y ediciones.
 - [ ] Bloque 7 · Web mínima (perfiles, colecciones y reseñas compartidas) y enlaces universales.

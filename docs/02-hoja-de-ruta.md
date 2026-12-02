@@ -1,0 +1,46 @@
+# Gatefold · hoja de ruta (pendientes)
+
+Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que sigue, en orden aproximado.
+
+## Fase 4 · Colecciones (siguiente)
+- Reordenar discos arrastrando, editar nombre y descripción, visibilidad (pública / solo con enlace / privada), colecciones rankeadas.
+- Tarjetas para compartir en redes (colección, Top 4, reseña) como imagen.
+
+## Fase 5 · Social
+- Feed de actividad de quienes sigues, me gusta y comentarios, notificaciones push.
+- Aceptar o rechazar solicitudes de seguimiento (cuentas privadas).
+
+## Fase 6 · Web pública y lanzamiento
+- Web de solo lectura para perfiles, colecciones y reseñas compartidas; enlaces universales.
+- Hosting sin letrero ni límite de créditos (Cloudflare Pages, Vercel o similar).
+- Aviso de privacidad y Términos (LFPDPPP), pantalla de consentimiento de Google publicada, SMTP propio para correos.
+
+## Recomendaciones · etapa 2 (cuando haya más usuarios)
+- **«A quienes les gustó esto, también les gustó…»**: filtrado colaborativo con calificaciones y colecciones de la comunidad (funciona bien desde unos cientos de usuarios activos; sembrar curadores en la beta).
+- **Medición**: registrar recomendaciones mostradas, abiertas y agregadas a colección; ajustar pesos con datos. Los mismos datos, anónimos y agregados, alimentan el perfil de audiencia para publicidad.
+- Opcional: etiquetas finas de Last.fm (requiere clave de API).
+
+## Bandcamp
+- Enlace «Escuchar / comprar en Bandcamp» en cada disco y artista independiente (búsqueda por artista + título; Bandcamp no tiene API pública abierta, revisar opciones: enlaces de búsqueda, datos que aporten los propios artistas, o acuerdos).
+- Priorizar Bandcamp en la sección de compra de discos físicos y digitales de artistas independientes.
+
+## Eventos y noticias (pestaña nueva)
+- Pestaña con conciertos, lanzamientos, listening parties y noticias de los artistas que sigues y de tus géneros.
+- **Herramientas para artistas y sellos**: perfil verificado, publicar fechas, preventas, lanzamientos y noticias; métricas de cómo reciben su disco (calificaciones, colecciones, escuchas registradas).
+- Fuentes posibles: publicaciones de artistas verificados en Gatefold, alianzas con foros y boleteras, calendarios de tiendas de discos.
+
+## Recompensas y lealtad («verdaderos fans»)
+Objetivo: identificar y premiar a los fans más fieles, y darle a los artistas una forma de llegar a ellos.
+- **Puntos por actividad** con valor real para el artista: escuchar discos completos, reseñas, agregar a colecciones, asistir a eventos (check-in) y **compras de discos físicos verificadas** (escaneo del código de barras, o comprobante en tiendas aliadas).
+- **Niveles de fan por artista** (por ejemplo, Oyente → Fan → Superfan), visibles en el perfil, con insignias.
+- **Premios**: preventas y acceso anticipado, descuentos en tiendas de discos aliadas, ediciones o variantes exclusivas, meet & greets, listening parties privadas, rifas de discos firmados.
+- **Promociones especiales** de sellos, tiendas y festivales dirigidas a los superfans (con consentimiento publicitario).
+- Cuidar el diseño contra trampas (puntos solo por acciones verificables; límites diarios).
+- Encaja con el plan de negocio: Nivel Patrón, afiliados de vinilos, herramientas para artistas y alianzas.
+
+## Más adelante (del plan original)
+- Playlists de canciones exportables; sincronización con plataformas vía API; registro automático de escuchas (Last.fm / Apple Music; Spotify al alcanzar su escala requerida).
+- Créditos detallados (productores, ingenieros) y páginas por persona.
+- Curadores verificados, listas editoriales, estadísticas, resumen anual compartible, valor de mercado de la colección (Discogs), préstamos de discos, importar/exportar colección.
+- Suscripción Pro / Patrón (pago por la web; revisar reglas de las tiendas).
+- App nativa en TestFlight / Google Play (Google y Apple Sign-In nativos, escáner con la cámara del teléfono).
