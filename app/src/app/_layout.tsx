@@ -88,14 +88,9 @@ function RootStack() {
 
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="album/[id]" options={{ headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false }} />
-        <Stack.Screen name="artist/[mbid]" options={{ headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false }} />
         <Stack.Screen name="add-to-collection" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="scan" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
-        <Stack.Screen name="collection/[id]" options={{ headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false }} />
-        <Stack.Screen name="top4" options={{ headerShown: true, headerBackTitle: '' }} />
-        <Stack.Screen name="u/[username]" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
+        <Stack.Screen name="taste-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
       </Stack.Protected>
     </Stack>
   );

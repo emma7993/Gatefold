@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform as RNPlatform, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -93,6 +93,8 @@ export default function Settings() {
         <Button label={t('common.save')} onPress={save} loading={saving} />
         {status ? <Text style={[type.small, { textAlign: 'center' }]}>{status}</Text> : null}
       </View>
+
+      <Button variant="secondary" label={t('taste.edit')} onPress={() => router.push('/taste-edit')} />
 
       <Section title={t('settings.account')}>
         <Button variant="secondary" label={t('settings.signOut')} onPress={signOut} />

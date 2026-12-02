@@ -516,6 +516,7 @@
     "catalog-search": { "verify_jwt": false },
     "catalog-album": { "verify_jwt": false },
     "catalog-artist": { "verify_jwt": false },
-    "catalog-barcode": { "verify_jwt": false }
+    "catalog-barcode": { "verify_jwt": false },
+    "home-feed": { "verify_jwt": false }
   }
 }

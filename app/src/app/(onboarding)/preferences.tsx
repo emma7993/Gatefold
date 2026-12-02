@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -23,15 +24,16 @@ export default function PreferencesStep() {
     setSaving(true);
     const { error: updateError } = await supabase
       .from('profiles')
-      .update({ preferred_platform: platform, is_private: isPrivate, onboarded_at: new Date().toISOString() })
+      .update({ preferred_platform: platform, is_private: isPrivate })
       .eq('id', profile.id);
     if (updateError) {
       setError(friendlyError(updateError));
       setSaving(false);
       return;
     }
-    // The root layout sees onboarded_at and swaps to the app.
+    setSaving(false);
     await refreshProfile();
+    router.push('/taste'); // the music questionnaire comes next
   }
 
   return (

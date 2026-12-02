@@ -171,7 +171,10 @@ Cuando quieras que otras personas lo prueben sin tu computadora:
 - [x] **Bloque 1 · Base**: base de datos completa con permisos, perfiles públicos y privados con solicitudes, bloqueos, reportes, acceso con Apple/Google/correo, onboarding, perfil, ajustes, eliminar cuenta, diseño gatefold.
 - [x] **Bloque 2 · Catálogo**: búsqueda de discos (MusicBrainz, reordenada por popularidad) y de personas, página de álbum que se abre como gatefold con el Lado A adentro, enlaces exactos a Apple Music y Deezer (y Spotify cuando MusicBrainz lo tiene), búsqueda directa en las demás plataformas, calificaciones y canciones.
 - [x] **Bloque 3 · Diario**: botón ⊕ para registrar escuchas (fecha, re-escucha, cómo lo escuchaste, medias estrellas, reseña, etiquetas), calificación rápida desde el disco, reseñas con "me gusta", diario y reseñas en el perfil, editor de Top 4. Búsqueda por **Discos · Artistas · Usuarios** con página de artista y su discografía.
-- [ ] Bloque 4 · Colecciones y tarjetas para compartir.
+- [x] **Agregar a colección**: hoja única (calificación con estrellas arrastrables, reseña, físico con escáner de código de barras, colecciones sin repetidos, "Escuchar después"), pestaña Estante con Colecciones y Físicos.
+- [x] **Búsqueda tipo Spotify** (Deezer): mejor resultado, canciones, artistas, álbumes, usuarios, colecciones; discos que abren en ~1 s.
+- [x] **Inicio personalizado** con cuestionario de gustos (privado; uso publicitario solo con consentimiento explícito). Barra inferior siempre visible.
+- [ ] Bloque 4 · Colecciones: reordenar, editar, visibilidad y tarjetas para compartir.
 - [ ] Bloque 5 · Social: feed, me gusta, comentarios, notificaciones.
 - [ ] Bloque 6 · Estante: escáner de código de barras y ediciones.
 - [ ] Bloque 7 · Web mínima (perfiles, colecciones y reseñas compartidas) y enlaces universales.

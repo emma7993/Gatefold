@@ -17,6 +17,7 @@ export default function OnboardingLayout() {
     >
       <Stack.Screen name="username" />
       <Stack.Screen name="preferences" options={{ headerShown: true }} />
+      <Stack.Screen name="taste" options={{ headerShown: true }} />
     </Stack>
   );
 }

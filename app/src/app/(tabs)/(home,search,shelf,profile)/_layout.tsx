@@ -1,0 +1,32 @@
+import { Stack } from 'expo-router';
+
+import { colors } from '@/theme';
+
+// One stack per tab (home, search, shelf, profile) sharing the same screens,
+// so albums, artists, collections and profiles open *inside* the tab and the
+// bottom bar is always there.
+export const unstable_settings = {
+  initialRouteName: 'index',
+  search: { initialRouteName: 'search' },
+  shelf: { initialRouteName: 'shelf' },
+  profile: { initialRouteName: 'me' },
+};
+
+const pushed = { headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false } as const;
+
+export default function TabStack() {
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="search" />
+      <Stack.Screen name="shelf" />
+      <Stack.Screen name="me" />
+      <Stack.Screen name="album/[id]" options={pushed} />
+      <Stack.Screen name="artist/[mbid]" options={pushed} />
+      <Stack.Screen name="collection/[id]" options={pushed} />
+      <Stack.Screen name="u/[username]" options={pushed} />
+      <Stack.Screen name="settings/index" options={pushed} />
+      <Stack.Screen name="top4" options={pushed} />
+    </Stack>
+  );
+}

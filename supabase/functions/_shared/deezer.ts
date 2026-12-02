@@ -225,3 +225,23 @@ export async function deezerAlbumByUpc(http: Http, upc: string): Promise<number 
   const a = await getJson<DzAlbum>(http, `${DZ}/album/upc:${upc}`).catch(() => null);
   return a && !a.error && a.id ? a.id : null;
 }
+
+// ---------------------------------------------------------------------------
+// Home: building blocks for personalized rows
+
+export async function chartAlbums(http: Http, genreId: number, limit = 12): Promise<AlbumHit[]> {
+  const d = await getJson<{ data?: DzAlbum[] }>(http, `${DZ}/chart/${genreId}/albums?limit=${limit}`).catch(() => ({ data: [] }));
+  return dedupeAlbums((d.data ?? []).map((a) => toAlbumHit(a)));
+}
+
+export async function relatedArtists(http: Http, id: number, limit = 6): Promise<ArtistHit[]> {
+  const d = await getJson<{ data?: DzArtist[] }>(http, `${DZ}/artist/${id}/related?limit=${limit}`).catch(() => ({ data: [] }));
+  return (d.data ?? []).map(toArtistHit);
+}
+
+/** An artist's newest albums/EPs (no singles, no instrumental versions). */
+export async function newestAlbums(http: Http, id: number, name: string, n = 2): Promise<AlbumHit[]> {
+  const d = await getJson<{ data?: DzAlbum[] }>(http, `${DZ}/artist/${id}/albums?limit=25`).catch(() => ({ data: [] }));
+  const { albums, eps } = splitArtistAlbums(name, d.data ?? []);
+  return [...albums, ...eps].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, n);
+}

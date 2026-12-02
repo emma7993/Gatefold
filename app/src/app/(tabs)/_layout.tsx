@@ -35,8 +35,8 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: icon('disc-outline', 'disc') }} />
-      <Tabs.Screen name="search" options={{ title: t('tabs.search'), tabBarIcon: icon('search-outline', 'search') }} />
+      <Tabs.Screen name="(home)" options={{ title: t('tabs.home'), tabBarIcon: icon('disc-outline', 'disc') }} />
+      <Tabs.Screen name="(search)" options={{ title: t('tabs.search'), tabBarIcon: icon('search-outline', 'search') }} />
       <Tabs.Screen
         name="log"
         // ⊕ is not a tab: it opens the "Agregar a colección" sheet.
@@ -56,8 +56,8 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="shelf" options={{ title: t('tabs.shelf'), tabBarIcon: icon('albums-outline', 'albums') }} />
-      <Tabs.Screen name="me" options={{ title: t('tabs.profile'), tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
+      <Tabs.Screen name="(shelf)" options={{ title: t('tabs.shelf'), tabBarIcon: icon('albums-outline', 'albums') }} />
+      <Tabs.Screen name="(profile)" options={{ title: t('tabs.profile'), tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
     </Tabs>
   );
 }
