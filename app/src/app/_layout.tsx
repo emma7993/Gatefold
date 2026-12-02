@@ -89,6 +89,9 @@ function RootStack() {
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="album/[id]" options={{ headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false }} />
+        <Stack.Screen name="artist/[mbid]" options={{ headerShown: true, title: '', headerBackTitle: '', headerShadowVisible: false }} />
+        <Stack.Screen name="log-listen" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
+        <Stack.Screen name="top4" options={{ headerShown: true, headerBackTitle: '' }} />
         <Stack.Screen name="u/[username]" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
       </Stack.Protected>

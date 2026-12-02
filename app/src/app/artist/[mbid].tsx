@@ -1,0 +1,162 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { Cover } from '@/components/Cover';
+import { EmptyState, Screen } from '@/components/ui';
+import { openAlbum } from '@/lib/albums';
+import { supabase } from '@/lib/supabase';
+import type { ArtistPage, SearchResult } from '@/lib/types';
+import { colors, radius, space, type } from '@/theme';
+
+export default function ArtistScreen() {
+  const { t } = useTranslation();
+  const { mbid } = useLocalSearchParams<{ mbid: string }>();
+  const [page, setPage] = useState<ArtistPage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.functions.invoke<ArtistPage>('catalog-artist', { body: { mbid } }).then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data?.artist) setFailed(true);
+      else setPage(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mbid]);
+
+  async function open(item: SearchResult) {
+    setOpening(item.mbid);
+    setOpenError(false);
+    const id = await openAlbum(item);
+    setOpening(null);
+    if (!id) setOpenError(true);
+    else setPage((p) => p && { ...p, albums: p.albums.map((a) => (a.mbid === item.mbid ? { ...a, id } : a)), eps: p.eps.map((a) => (a.mbid === item.mbid ? { ...a, id } : a)) });
+  }
+
+  if (failed) return <Screen><EmptyState title={t('artist.notFound')} /></Screen>;
+  if (!page) {
+    return (
+      <Screen>
+        <ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} />
+      </Screen>
+    );
+  }
+
+  const { artist } = page;
+  const years = artist.begin_year ? `${artist.begin_year}${artist.end_year ? `–${artist.end_year}` : ''}` : null;
+
+  return (
+    <Screen scroll style={{ gap: space.xl, paddingBottom: space.xxl * 2 }}>
+      <Stack.Screen options={{ title: '' }} />
+      <View style={styles.header}>
+        <View style={styles.badge}>
+          <Ionicons name={artist.type === 'Group' ? 'people' : 'person'} size={34} color={colors.accent} />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[type.display, { fontSize: 28 }]}>{artist.name}</Text>
+          <Text style={type.small}>
+            {[artist.type === 'Group' ? t('artist.group') : artist.type === 'Person' ? t('artist.person') : null, artist.area, years].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      </View>
+
+      {artist.genres.length ? (
+        <View style={styles.chips}>
+          {artist.genres.map((g) => (
+            <Text key={g} style={styles.chip}>
+              {g}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {openError ? <Text style={[type.small, { color: colors.danger }]}>{t('search.importError')}</Text> : null}
+
+      {page.albums.length === 0 && page.eps.length === 0 ? <Text style={type.small}>{t('artist.empty')}</Text> : null}
+
+      {page.albums.length ? (
+        <View style={{ gap: space.md }}>
+          <Text style={type.label}>{t('artist.albums')}</Text>
+          <View style={styles.grid}>
+            {page.albums.map((a) => (
+              <AlbumTile key={a.mbid} item={a} loading={opening === a.mbid} disabled={opening !== null} onPress={() => open(a)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {page.eps.length ? (
+        <View style={{ gap: space.md }}>
+          <Text style={type.label}>{t('artist.eps')}</Text>
+          <View style={styles.grid}>
+            {page.eps.map((a) => (
+              <AlbumTile key={a.mbid} item={a} loading={opening === a.mbid} disabled={opening !== null} onPress={() => open(a)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      <Text style={[type.small, { color: colors.textFaint, fontSize: 12 }]}>{t('album.credits')}</Text>
+    </Screen>
+  );
+}
+
+function AlbumTile({ item, loading, disabled, onPress }: { item: SearchResult; loading: boolean; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}${item.year ? `, ${item.year}` : ''}`}
+    >
+      <View style={{ width: '100%', aspectRatio: 1 }}>
+        <Cover uri={item.cover_thumb_url} size={200} style={{ width: '100%', height: '100%' }} />
+        {loading ? (
+          <View style={[StyleSheet.absoluteFill, styles.tileLoading]}>
+            <ActivityIndicator color={colors.accent} />
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.tileTitle} numberOfLines={2}>
+        {item.title}
+      </Text>
+      <Text style={type.small}>{item.year ?? ''}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  badge: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: colors.inner,
+    borderWidth: 1,
+    borderColor: colors.innerLine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  chip: {
+    color: colors.textMuted,
+    fontSize: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: 4,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  tile: { width: '47%', gap: 4 },
+  tileLoading: { backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+  tileTitle: { color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 4 },
+});

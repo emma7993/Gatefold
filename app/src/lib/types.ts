@@ -58,6 +58,7 @@ export type AlbumDetail = Album & {
   tracklist: Track[];
   album_links: AlbumLink[];
   album_stats: AlbumStats | AlbumStats[] | null;
+  album_artists?: { position: number; artist: { mbid: string | null; name: string } | null }[];
 };
 
 /** One row of catalog-search. `id` is set when the album is already in our catalog. */
@@ -73,3 +74,18 @@ export type SearchResult = {
 };
 
 export type FollowState = 'self' | 'following' | 'requested' | 'none';
+
+export type ArtistResult = {
+  mbid: string;
+  name: string;
+  disambiguation: string | null;
+  type: string | null;
+  country: string | null;
+  begin_year: number | null;
+};
+
+export type ArtistPage = {
+  artist: ArtistResult & { genres: string[]; area: string | null; end_year: number | null };
+  albums: SearchResult[];
+  eps: SearchResult[];
+};

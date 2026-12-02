@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +38,13 @@ export default function TabsLayout() {
       <Tabs.Screen name="search" options={{ title: t('tabs.search'), tabBarIcon: icon('search-outline', 'search') }} />
       <Tabs.Screen
         name="log"
+        // ⊕ is not a tab: it opens the "Registrar escucha" sheet.
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            router.push('/log-listen');
+          },
+        }}
         options={{
           title: t('tabs.log'),
           tabBarAccessibilityLabel: t('tabs.log'),

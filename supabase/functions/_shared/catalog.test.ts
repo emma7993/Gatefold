@@ -12,8 +12,10 @@ import {
   mapFormat,
   normalize,
   parseMbDate,
+  rankArtists,
   rankReleaseGroups,
   rankReleases,
+  splitDiscography,
   searchUrl,
   type Http,
 } from './catalog.ts';
@@ -114,4 +116,24 @@ test('importAlbum builds album, tracklist, edition and links from real responses
 
   assert.ok(calls.some((c) => c.includes('/release/5b7e6d3e')), 'looked up a second edition to find a barcode');
   assert.ok(calls.some((c) => c.includes('deezer.com/album/upc:888750733320')), 'used that barcode with Deezer');
+});
+
+test('artist search: exact, popular artist first', () => {
+  const cuco = rankArtists('cuco', fx('mb-artist-search-cuco.json').artists);
+  assert.equal(cuco[0].name, 'Cuco');
+  assert.equal(cuco[0].country, 'US');
+  const nl = rankArtists('natalia lafourcade', fx('mb-artist-search-natalia-lafourcade.json').artists);
+  assert.equal(nl[0].name, 'Natalia Lafourcade');
+  const rh = rankArtists('radiohead', fx('mb-artist-search-radiohead.json').artists);
+  assert.equal(rh[0].name, 'Radiohead');
+});
+
+test('discography: studio albums in order, promo one-offs dropped', () => {
+  const { albums, eps } = splitDiscography(fx('mb-artist-discog-radiohead.json')['release-groups']);
+  assert.deepEqual(albums.map((a) => a.title), [
+    'Pablo Honey', 'The Bends', 'OK Computer', 'Kid A', 'Amnesiac',
+    'Hail to the Thief', 'In Rainbows', 'The King of Limbs', 'A Moon Shaped Pool',
+  ]);
+  assert.ok(eps.length >= 5 && eps.every((e) => e.release_count >= 2), eps.map((e) => e.title).join(', '));
+  assert.ok(albums.every((a) => a.cover_thumb_url.endsWith('/front-250')));
 });

@@ -1,13 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform as RNPlatform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Cover } from '@/components/Cover';
 import { Gatefold } from '@/components/Gatefold';
+import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
+import { Stars, StarsInput } from '@/components/Stars';
 import { Button, EmptyState, Screen } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
 import { linksFor, openExternal } from '@/lib/platforms';
 import { supabase } from '@/lib/supabase';
 import type { AlbumDetail, AlbumLink, AlbumStats, Track } from '@/lib/types';
@@ -18,29 +21,93 @@ const native = RNPlatform.OS !== 'web';
 export default function AlbumScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
+  const me = session?.user.id;
   const { width } = useWindowDimensions();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [open, setOpen] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
+  const [myRating, setMyRating] = useState<number | null>(null);
+  const [timesListened, setTimesListened] = useState(0);
+  const [reviews, setReviews] = useState<ReviewRow[]>([]);
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [rateError, setRateError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    supabase
+  // Reload whenever the screen comes back into focus (e.g. after logging a listen).
+  const load = useCallback(async () => {
+    const { data } = await supabase
       .from('albums')
-      .select('*, album_links(platform, url, source, is_search_fallback), album_stats(*)')
+      .select('*, album_links(platform, url, source, is_search_fallback), album_stats(*), album_artists(position, artist:artists(mbid, name))')
       .eq('id', id)
-      .maybeSingle<AlbumDetail>()
-      .then(({ data }) => {
-        if (!active) return;
-        if (data) setAlbum(data);
-        else setMissing(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
+      .maybeSingle<AlbumDetail>();
+    if (!data) {
+      setMissing(true);
+      return;
+    }
+    setAlbum(data);
+
+    const { data: revs } = await supabase
+      .from('reviews')
+      .select('id, body, likes_count, created_at, author:profiles(username, display_name, avatar_url), listen:listens(rating, listened_on, is_relisten)')
+      .eq('album_id', id)
+      .order('likes_count', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(10)
+      .returns<ReviewRow[]>();
+    setReviews(revs ?? []);
+
+    if (me) {
+      const ids = (revs ?? []).map((r) => r.id);
+      const [{ data: r }, { count }, { data: likes }] = await Promise.all([
+        supabase.from('ratings').select('value').eq('user_id', me).eq('album_id', id).maybeSingle<{ value: number }>(),
+        supabase.from('listens').select('id', { count: 'exact', head: true }).eq('user_id', me).eq('album_id', id),
+        ids.length ? supabase.from('review_likes').select('review_id').eq('user_id', me).in('review_id', ids) : Promise.resolve({ data: [] as { review_id: string }[] }),
+      ]);
+      setMyRating(r?.value ?? null);
+      setTimesListened(count ?? 0);
+      setLiked(new Set((likes ?? []).map((l) => l.review_id)));
+    }
+  }, [id, me]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function rate(value: number | null) {
+    if (!me) return;
+    const previous = myRating;
+    setMyRating(value);
+    setRateError(null);
+    const { error } =
+      value === null
+        ? await supabase.from('ratings').delete().eq('user_id', me).eq('album_id', id)
+        : await supabase.from('ratings').upsert({ user_id: me, album_id: id, value }, { onConflict: 'user_id,album_id' });
+    if (error) {
+      setMyRating(previous);
+      setRateError(friendlyError(error));
+      return;
+    }
+    load();
+  }
+
+  async function toggleLike(reviewId: string) {
+    if (!me) return;
+    const isLiked = liked.has(reviewId);
+    setLiked((prev) => {
+      const next = new Set(prev);
+      if (isLiked) next.delete(reviewId);
+      else next.add(reviewId);
+      return next;
+    });
+    setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, likes_count: r.likes_count + (isLiked ? -1 : 1) } : r)));
+    const { error } = isLiked
+      ? await supabase.from('review_likes').delete().eq('user_id', me).eq('review_id', reviewId)
+      : await supabase.from('review_likes').insert({ user_id: me, review_id: reviewId });
+    if (error) load();
+  }
 
   function toggle() {
     const next = !open;
@@ -70,6 +137,7 @@ export default function AlbumScreen() {
   const year = album.release_date?.slice(0, 4);
   const totalMs = album.tracklist.reduce((sum, tr) => sum + (tr.length_ms ?? 0), 0);
   const S = Math.min(150, Math.floor((width - 32) / 2.5));
+  const mainArtist = [...(album.album_artists ?? [])].sort((a, b) => a.position - b.position).find((x) => x.artist?.mbid)?.artist as { mbid: string; name: string } | undefined;
 
   return (
     <Screen scroll style={{ gap: space.xl, paddingBottom: space.xxl * 2 }}>
@@ -91,7 +159,14 @@ export default function AlbumScreen() {
 
       <View style={{ gap: space.xs }}>
         <Text style={[type.display, { fontSize: 28 }]}>{album.title}</Text>
-        <Text style={[type.body, { color: colors.accent, fontWeight: '600', fontSize: 17 }]}>{album.artist_credit}</Text>
+        <Pressable
+          disabled={!mainArtist}
+          onPress={() => mainArtist && router.push({ pathname: '/artist/[mbid]', params: { mbid: mainArtist.mbid } })}
+          accessibilityRole="link"
+          hitSlop={6}
+        >
+          <Text style={[type.body, { color: colors.accent, fontWeight: '600', fontSize: 17 }]}>{album.artist_credit}</Text>
+        </Pressable>
         <Text style={type.small}>
           {[
             year,
@@ -132,11 +207,36 @@ export default function AlbumScreen() {
         </View>
       </View>
 
+      {/* My listen */}
+      <View style={styles.mine}>
+        <Text style={type.label}>{t('log.rating')}</Text>
+        <StarsInput value={myRating} onChange={rate} size={36} />
+        {rateError ? <Text style={[type.small, { color: colors.danger }]}>{rateError}</Text> : null}
+        <Button
+          testID="log-from-album"
+          variant="secondary"
+          label={t('log.title')}
+          onPress={() => router.push({ pathname: '/log-listen', params: { albumId: album.id } })}
+          icon={<Ionicons name="add-circle-outline" size={18} color={colors.text} />}
+        />
+        {timesListened ? <Text style={type.small}>{t('log.timesListened', { count: timesListened })}</Text> : null}
+      </View>
+
       {/* Ratings */}
       <View style={{ gap: space.md }}>
         <Text style={type.label}>{t('album.ratings')}</Text>
         {stats && stats.ratings_count > 0 ? <RatingsSummary stats={stats} countLabel={t('album.ratingsCount', { count: stats.ratings_count })} /> : <Text style={type.small}>{t('album.noRatings')}</Text>}
         {stats && stats.collectors_count > 0 ? <Text style={type.small}>{t('album.collectors', { count: stats.collectors_count })}</Text> : null}
+      </View>
+
+      {/* Reviews */}
+      <View>
+        <Text style={type.label}>{t('reviews.title')}</Text>
+        {reviews.length ? (
+          reviews.map((r) => <ReviewCard key={r.id} review={r} liked={liked.has(r.id)} onToggleLike={me ? () => toggleLike(r.id) : undefined} />)
+        ) : (
+          <Text style={[type.small, { marginTop: space.sm }]}>{t('reviews.empty')}</Text>
+        )}
       </View>
 
       {/* Tracklist */}
@@ -173,7 +273,7 @@ function RatingsSummary({ stats, countLabel }: { stats: AlbumStats; countLabel: 
     <View style={styles.ratings}>
       <View style={{ gap: 2 }}>
         <Text style={{ color: colors.text, fontSize: 34, fontWeight: '800' }}>{avg.toFixed(1)}</Text>
-        <Text style={{ color: colors.star, fontSize: 14 }}>{'★'.repeat(Math.round(avg))}</Text>
+        <Stars value={Math.max(1, Math.round(avg * 2))} size={15} />
         <Text style={type.small}>{countLabel}</Text>
       </View>
       <View style={styles.histogram} accessibilityLabel={countLabel}>
@@ -228,6 +328,7 @@ function formatLength(ms: number | null) {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.sm },
+  mine: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.inner, borderWidth: 1, borderColor: colors.innerLine },
   chip: {
     color: colors.textMuted,
     fontSize: 12,

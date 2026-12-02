@@ -7,11 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
 import { Cover } from '@/components/Cover';
 import { Screen } from '@/components/ui';
+import { openAlbum } from '@/lib/albums';
 import { supabase } from '@/lib/supabase';
-import type { Album, Profile, SearchResult } from '@/lib/types';
+import type { Album, ArtistResult, Profile, SearchResult } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
-type Mode = 'albums' | 'people';
+type Mode = 'albums' | 'artists' | 'users';
 type PersonRow = Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_url' | 'is_private'>;
 
 export default function Search() {
@@ -20,6 +21,7 @@ export default function Search() {
   const [q, setQ] = useState('');
   const [albums, setAlbums] = useState<SearchResult[]>([]);
   const [people, setPeople] = useState<PersonRow[]>([]);
+  const [artists, setArtists] = useState<ArtistResult[]>([]);
   const [recent, setRecent] = useState<Album[]>([]);
   const [loading, setLoading] = useState(false);
   const [degraded, setDegraded] = useState(false);
@@ -48,6 +50,7 @@ export default function Search() {
     if (query.length < 2) {
       setAlbums([]);
       setPeople([]);
+      setArtists([]);
       setLoading(false);
       return;
     }
@@ -60,6 +63,13 @@ export default function Search() {
         });
         if (id !== requestId.current) return;
         setAlbums(fnError ? [] : (data?.results ?? []));
+        setDegraded(Boolean(data?.degraded) || Boolean(fnError));
+      } else if (mode === 'artists') {
+        const { data, error: fnError } = await supabase.functions.invoke<{ results: ArtistResult[]; degraded?: boolean }>('catalog-search', {
+          body: { q: query, type: 'artists' },
+        });
+        if (id !== requestId.current) return;
+        setArtists(fnError ? [] : (data?.results ?? []));
         setDegraded(Boolean(data?.degraded) || Boolean(fnError));
       } else {
         const safe = query.replace(/[%_,()]/g, ' ');
@@ -78,22 +88,21 @@ export default function Search() {
     return () => clearTimeout(handle);
   }, [q, mode]);
 
-  async function openAlbum(r: SearchResult) {
+  async function onAlbumPress(r: SearchResult) {
     if (r.id) {
       router.push({ pathname: '/album/[id]', params: { id: r.id } });
       return;
     }
     setOpening(r.mbid);
     setError(null);
-    const { data, error: fnError } = await supabase.functions.invoke<{ id: string }>('catalog-album', { body: { mbid: r.mbid } });
+    const id = await openAlbum(r);
     setOpening(null);
-    if (fnError || !data?.id) {
+    if (!id) {
       setError(t('search.importError'));
       return;
     }
-    setAlbums((prev) => prev.map((a) => (a.mbid === r.mbid ? { ...a, id: data.id } : a)));
+    setAlbums((prev) => prev.map((a) => (a.mbid === r.mbid ? { ...a, id } : a)));
     loadRecent();
-    router.push({ pathname: '/album/[id]', params: { id: data.id } });
   }
 
   const query = q.trim();
@@ -121,7 +130,7 @@ export default function Search() {
       </View>
 
       <View style={styles.segment} accessibilityRole="tablist">
-        {(['albums', 'people'] as const).map((m) => (
+        {(['albums', 'artists', 'users'] as const).map((m) => (
           <Pressable
             key={m}
             accessibilityRole="tab"
@@ -135,7 +144,7 @@ export default function Search() {
       </View>
 
       {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
-      {mode === 'albums' && degraded && query.length >= 2 ? <Text style={type.small}>{t('search.degraded')}</Text> : null}
+      {mode !== 'users' && degraded && query.length >= 2 ? <Text style={type.small}>{t('search.degraded')}</Text> : null}
 
       {showRecent ? (
         <FlatList
@@ -171,7 +180,7 @@ export default function Search() {
           renderItem={({ item }) => (
             <Pressable
               testID={`album-result-${item.mbid}`}
-              onPress={() => openAlbum(item)}
+              onPress={() => onAlbumPress(item)}
               disabled={opening !== null}
               style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
@@ -194,6 +203,41 @@ export default function Search() {
             </Pressable>
           )}
         />
+      ) : mode === 'artists' ? (
+        <FlatList
+          key="artists"
+          data={artists}
+          keyExtractor={(a) => a.mbid}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: space.xl }}
+          ListEmptyComponent={
+            !loading ? (
+              <Text style={type.small}>{query.length >= 2 ? t('search.noResults', { q: query }) : t('search.artistsHint')}</Text>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              testID={`artist-result-${item.mbid}`}
+              onPress={() => router.push({ pathname: '/artist/[mbid]', params: { mbid: item.mbid } })}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityLabel={item.name}
+            >
+              <View style={styles.artistIcon}>
+                <Ionicons name={item.type === 'Group' ? 'people' : 'person'} size={20} color={colors.textMuted} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.rowTitle} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={type.small} numberOfLines={1}>
+                  {[item.country, item.begin_year ? t('search.since', { year: item.begin_year }) : null, item.disambiguation].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+            </Pressable>
+          )}
+        />
       ) : (
         <FlatList
           key="people"
@@ -203,7 +247,7 @@ export default function Search() {
           contentContainerStyle={{ paddingBottom: space.xl }}
           ListEmptyComponent={
             !loading ? (
-              <Text style={type.small}>{query.length >= 2 ? t('search.noResults', { q: query }) : t('search.peopleHint')}</Text>
+              <Text style={type.small}>{query.length >= 2 ? t('search.noResults', { q: query }) : t('search.usersHint')}</Text>
             ) : undefined
           }
           renderItem={({ item }) => (
@@ -256,4 +300,14 @@ const styles = StyleSheet.create({
     minHeight: 64,
   },
   rowTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  artistIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

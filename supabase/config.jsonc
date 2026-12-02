@@ -514,6 +514,7 @@
   // public web pages use them). Input is validated inside each function.
   "functions": {
     "catalog-search": { "verify_jwt": false },
-    "catalog-album": { "verify_jwt": false }
+    "catalog-album": { "verify_jwt": false },
+    "catalog-artist": { "verify_jwt": false }
   }
 }

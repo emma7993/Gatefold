@@ -457,3 +457,112 @@ export async function importAlbum(http: Http, mbid: string): Promise<AlbumImport
     links: linkRes.links,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Artists
+
+type MbArtist = {
+  id: string;
+  name: string;
+  'sort-name'?: string;
+  disambiguation?: string;
+  type?: string | null;
+  country?: string | null;
+  score?: number;
+  tags?: { name: string; count: number }[];
+  genres?: { name: string; count?: number }[];
+  area?: { name: string } | null;
+  'life-span'?: { begin?: string | null; end?: string | null; ended?: boolean | null };
+  relations?: MbRelation[];
+};
+
+export type ArtistResult = {
+  mbid: string;
+  name: string;
+  disambiguation: string | null;
+  type: string | null;
+  country: string | null;
+  begin_year: number | null;
+};
+
+const year = (d?: string | null) => (d && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null);
+
+/** Score + exact name + popularity (MusicBrainz tag count: Radiohead 42, namesakes 0). */
+export function rankArtists(q: string, artists: MbArtist[], limit = 12): MbArtist[] {
+  const nq = normalize(q);
+  return artists
+    .filter((a) => !/special purpose/i.test(a.disambiguation ?? '')) // "[no artist]", "[unknown]"…
+    .map((a) => {
+      let s = a.score ?? 0;
+      if (normalize(a.name) === nq) s += 30;
+      s += 8 * Math.log2(1 + (a.tags?.length ?? 0));
+      if (!a.type) s -= 10; // unidentified credits ("credited for…")
+      return { a, s };
+    })
+    .sort((x, y) => y.s - x.s)
+    .slice(0, limit)
+    .map((x) => x.a);
+}
+
+export function toArtistResult(a: MbArtist): ArtistResult {
+  return {
+    mbid: a.id,
+    name: a.name,
+    disambiguation: a.disambiguation || null,
+    type: a.type ?? null,
+    country: a.country ?? null,
+    begin_year: year(a['life-span']?.begin),
+  };
+}
+
+export async function searchArtists(http: Http, q: string, limit = 12): Promise<ArtistResult[]> {
+  const data = await mbGet<{ artists: MbArtist[] }>(http, `/artist?query=${encodeURIComponent(escapeLucene(q))}&limit=25`);
+  return rankArtists(q, data.artists ?? [], limit).map(toArtistResult);
+}
+
+export type DiscographyItem = SearchResult & { release_count: number };
+export type ArtistPage = {
+  artist: ArtistResult & { genres: string[]; area: string | null; end_year: number | null };
+  albums: DiscographyItem[];
+  eps: DiscographyItem[];
+};
+
+const EXCLUDED_SECONDARY = ['compilation', 'live', 'demo', 'interview', 'remix', 'dj-mix', 'mixtape*', 'audiobook', 'spokenword'];
+
+export function discographyQuery(artistMbid: string): string {
+  return `arid:${artistMbid} AND (primarytype:album OR primarytype:ep) AND ${EXCLUDED_SECONDARY.map((t) => `NOT secondarytype:${t}`).join(' AND ')}`;
+}
+
+/**
+ * Studio albums and EPs, oldest first. Promo one-offs (a single release) are
+ * dropped when the artist has a real catalog (3+ albums with several editions).
+ */
+export function splitDiscography(groups: MbReleaseGroup[]): { albums: DiscographyItem[]; eps: DiscographyItem[] } {
+  const items = groups
+    .filter((rg) => !(rg['secondary-types'] ?? []).length)
+    .map((rg) => ({ ...toSearchResult(rg), release_count: rg.count ?? 1 }))
+    .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.title.localeCompare(b.title));
+  const prune = (list: DiscographyItem[]) => (list.filter((i) => i.release_count >= 2).length >= 3 ? list.filter((i) => i.release_count >= 2) : list);
+  return {
+    albums: prune(items.filter((i) => i.primary_type === 'album')),
+    eps: prune(items.filter((i) => i.primary_type === 'ep')),
+  };
+}
+
+export async function artistPage(http: Http, mbid: string): Promise<ArtistPage> {
+  const a = await mbGet<MbArtist>(http, `/artist/${mbid}?inc=genres`);
+  await sleep(1100);
+  const disc = await mbGet<{ 'release-groups': MbReleaseGroup[] }>(
+    http,
+    `/release-group?query=${encodeURIComponent(discographyQuery(mbid))}&limit=100`,
+  );
+  return {
+    artist: {
+      ...toArtistResult(a),
+      genres: [...(a.genres ?? [])].sort((x, y) => (y.count ?? 0) - (x.count ?? 0)).slice(0, 5).map((g) => g.name),
+      area: a.area?.name ?? null,
+      end_year: year(a['life-span']?.end),
+    },
+    ...splitDiscography(disc['release-groups'] ?? []),
+  };
+}
