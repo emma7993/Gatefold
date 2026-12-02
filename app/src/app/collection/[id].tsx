@@ -1,0 +1,108 @@
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { Cover } from '@/components/Cover';
+import { EmptyState, Screen } from '@/components/ui';
+import { supabase } from '@/lib/supabase';
+import { colors, space, type } from '@/theme';
+
+type Item = { id: string; note: string | null; album: { id: string; title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null; release_date: string | null } | null };
+type CollectionDetail = {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: 'custom' | 'listen_later';
+  visibility: 'public' | 'unlisted' | 'private';
+  is_ranked: boolean;
+  items_count: number;
+  owner: { username: string | null } | null;
+};
+
+export default function CollectionScreen() {
+  const { t } = useTranslation();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [c, setC] = useState<CollectionDetail | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [missing, setMissing] = useState(false);
+
+  const load = useCallback(async () => {
+    const [{ data }, { data: rows }] = await Promise.all([
+      supabase
+        .from('collections')
+        .select('id, title, description, kind, visibility, is_ranked, items_count, owner:profiles(username)')
+        .eq('id', id)
+        .maybeSingle<CollectionDetail>(),
+      supabase
+        .from('collection_albums')
+        .select('id, note, album:albums(id, title, artist_credit, cover_thumb_url, cover_url, release_date)')
+        .eq('collection_id', id)
+        .order('position')
+        .order('id')
+        .returns<Item[]>(),
+    ]);
+    if (!data) setMissing(true);
+    else {
+      setC(data);
+      setItems(rows ?? []);
+    }
+  }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  if (missing) return <Screen><EmptyState title={t('collection.notFound')} /></Screen>;
+  if (!c) return <Screen><ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} /></Screen>;
+
+  return (
+    <Screen scroll style={{ gap: space.lg, paddingBottom: space.xxl * 2 }}>
+      <Stack.Screen options={{ title: '' }} />
+      <View style={{ gap: 4 }}>
+        <Text style={[type.display, { fontSize: 28 }]}>{c.title}</Text>
+        <Text style={type.small}>
+          {[c.owner?.username ? t('collection.by', { username: c.owner.username }) : null, t('collection.items', { count: c.items_count }), c.visibility !== 'public' ? t(`collection.visibility.${c.visibility}`) : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        {c.description ? <Text style={[type.body, { color: colors.textMuted, marginTop: space.sm }]}>{c.description}</Text> : null}
+      </View>
+
+      {items.length === 0 ? <Text style={type.small}>{t('collection.empty')}</Text> : null}
+      <View style={styles.grid}>
+        {items.map((it, i) =>
+          it.album ? (
+            <Pressable
+              key={it.id}
+              style={styles.tile}
+              onPress={() => router.push({ pathname: '/album/[id]', params: { id: it.album!.id } })}
+              accessibilityRole="button"
+              accessibilityLabel={`${it.album.title} — ${it.album.artist_credit}`}
+            >
+              <View style={{ width: '100%', aspectRatio: 1 }}>
+                <Cover uri={it.album.cover_thumb_url ?? it.album.cover_url} size={200} style={{ width: '100%', height: '100%' }} />
+                {c.is_ranked ? <Text style={styles.rank}>{i + 1}</Text> : null}
+              </View>
+              <Text style={styles.tileTitle} numberOfLines={1}>
+                {it.album.title}
+              </Text>
+              <Text style={type.small} numberOfLines={1}>
+                {it.album.artist_credit}
+              </Text>
+            </Pressable>
+          ) : null,
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  tile: { width: '30%', flexGrow: 1, maxWidth: '32%', gap: 2 },
+  tileTitle: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  rank: { position: 'absolute', left: 6, top: 4, color: colors.text, fontWeight: '800', fontSize: 16, textShadowColor: '#000', textShadowRadius: 4 },
+});

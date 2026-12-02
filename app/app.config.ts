@@ -44,6 +44,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-apple-authentication',
     'expo-localization',
+    ['expo-camera', { cameraPermission: 'Gatefold usa la cámara para leer el código de barras de tus discos.', microphonePermission: false, recordAudioAndroid: false }],
     ['expo-splash-screen', { backgroundColor: '#0B0B0C', image: './assets/splash-icon.png', imageWidth: 160 }],
     ...(googleIosUrlScheme
       ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }] as [string, object]]

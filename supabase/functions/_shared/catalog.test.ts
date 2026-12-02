@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  barcodeVariants,
   bestMatch,
+  lookupBarcode,
   coreTitle,
   detectPlatform,
   importAlbum,
@@ -136,4 +138,22 @@ test('discography: studio albums in order, promo one-offs dropped', () => {
   ]);
   assert.ok(eps.length >= 5 && eps.every((e) => e.release_count >= 2), eps.map((e) => e.title).join(', '));
   assert.ok(albums.every((a) => a.cover_thumb_url.endsWith('/front-250')));
+});
+
+test('barcodes: EAN-13 and UPC-A are the same product', () => {
+  assert.deepEqual(barcodeVariants('0888750733320'), ['0888750733320', '888750733320']);
+  assert.deepEqual(barcodeVariants('888750733320'), ['888750733320', '0888750733320']);
+  assert.deepEqual(barcodeVariants('12 34'), []);
+});
+
+test('lookupBarcode finds the exact edition (Hasta la raíz, Mexican CD)', async () => {
+  const http: Http = async (url) => {
+    if (url.includes('/ws/2/release?query=barcode%3A888750733320')) return json(fx('mb-barcode-888750733320.json'));
+    return json({ releases: [] });
+  };
+  const hit = await lookupBarcode(http, '888750733320');
+  assert.equal(hit?.rgMbid, '9aa5eade-0bc3-4b6a-b3c3-1801023794e4');
+  assert.equal(hit?.release?.format, 'cd');
+  assert.equal(hit?.release?.country, 'MX');
+  assert.equal(hit?.release?.barcode, '888750733320');
 });

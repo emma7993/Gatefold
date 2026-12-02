@@ -30,6 +30,8 @@ export default function AlbumScreen() {
   const progress = useRef(new Animated.Value(0)).current;
   const [myRating, setMyRating] = useState<number | null>(null);
   const [timesListened, setTimesListened] = useState(0);
+  const [mine, setMine] = useState<{ collections: string[]; inQueue: boolean; formats: string[] } | null>(null);
+  const [queueBusy, setQueueBusy] = useState(false);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [rateError, setRateError] = useState<string | null>(null);
@@ -59,13 +61,28 @@ export default function AlbumScreen() {
 
     if (me) {
       const ids = (revs ?? []).map((r) => r.id);
-      const [{ data: r }, { count }, { data: likes }] = await Promise.all([
-        supabase.from('ratings').select('value').eq('user_id', me).eq('album_id', id).maybeSingle<{ value: number }>(),
-        supabase.from('listens').select('id', { count: 'exact', head: true }).eq('user_id', me).eq('album_id', id),
+      const [{ data: st }, { data: likes }] = await Promise.all([
+        supabase.rpc('album_state', { p_album_id: id }),
         ids.length ? supabase.from('review_likes').select('review_id').eq('user_id', me).in('review_id', ids) : Promise.resolve({ data: [] as { review_id: string }[] }),
       ]);
-      setMyRating(r?.value ?? null);
-      setTimesListened(count ?? 0);
+      const state = st as {
+        rating: number | null;
+        listens: number;
+        formats: string[];
+        collections: { title: string; kind: string; has_album: boolean }[];
+      } | null;
+      const cols = Array.isArray(state?.collections) ? state.collections : [];
+      setMyRating(state?.rating ?? null);
+      setTimesListened(state?.listens ?? 0);
+      setMine(
+        state && !Array.isArray(state)
+          ? {
+              collections: cols.filter((c) => c.kind === 'custom' && c.has_album).map((c) => c.title),
+              inQueue: cols.some((c) => c.kind === 'listen_later' && c.has_album),
+              formats: Array.isArray(state.formats) ? state.formats : [],
+            }
+          : null,
+      );
       setLiked(new Set((likes ?? []).map((l) => l.review_id)));
     }
   }, [id, me]);
@@ -90,6 +107,16 @@ export default function AlbumScreen() {
       setRateError(friendlyError(error));
       return;
     }
+    load();
+  }
+
+  // "Calificar más tarde": in/out of "Por escuchar" with one tap.
+  async function toggleQueue() {
+    if (!mine) return;
+    setQueueBusy(true);
+    const { error } = await supabase.rpc('save_album', { p_album_id: id, p_listen_later: !mine.inQueue });
+    setQueueBusy(false);
+    if (error) setRateError(friendlyError(error));
     load();
   }
 
@@ -188,14 +215,43 @@ export default function AlbumScreen() {
         ) : null}
       </View>
 
+      {/* Collect */}
+      <View style={{ gap: space.sm }}>
+        <Button
+          testID="add-to-collection"
+          label={mine && (mine.collections.length || mine.formats.length) ? t('add.inCollection') : t('add.title')}
+          onPress={() => router.push({ pathname: '/add-to-collection', params: { albumId: album.id } })}
+          icon={<Ionicons name="albums" size={18} color={colors.accentText} />}
+        />
+        <Button
+          testID="rate-later"
+          variant="secondary"
+          label={mine?.inQueue ? `✓ ${t('add.inQueue')}` : t('add.rateLater')}
+          onPress={toggleQueue}
+          loading={queueBusy}
+          icon={mine?.inQueue ? undefined : <Ionicons name="time-outline" size={18} color={colors.text} />}
+        />
+        {mine && (mine.collections.length || mine.formats.length) ? (
+          <Text style={type.small} testID="mine-status">
+            {[
+              mine.collections.length ? t('add.alreadyIn', { list: mine.collections.join(', ') }) : null,
+              mine.formats.length ? t('add.onShelf', { list: mine.formats.map((f) => t(`shelf2.formats.${f}`)).join(', ') }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        ) : null}
+      </View>
+
       {/* Listen */}
       <View style={{ gap: space.md }}>
         {primary ? (
           <Button
             testID="listen-primary"
+            variant="secondary"
             label={t(primary.is_search_fallback ? 'album.searchOn' : 'album.listenOn', { platform: t(`platforms.${primary.platform}`) })}
             onPress={() => openExternal(primary.url)}
-            icon={<Ionicons name={primary.is_search_fallback ? 'search' : 'play'} size={18} color={colors.accentText} />}
+            icon={<Ionicons name={primary.is_search_fallback ? 'search' : 'play'} size={18} color={colors.text} />}
           />
         ) : (
           <Text style={type.small}>{t('album.choosePlatform')}</Text>
@@ -212,13 +268,6 @@ export default function AlbumScreen() {
         <Text style={type.label}>{t('log.rating')}</Text>
         <StarsInput value={myRating} onChange={rate} size={36} />
         {rateError ? <Text style={[type.small, { color: colors.danger }]}>{rateError}</Text> : null}
-        <Button
-          testID="log-from-album"
-          variant="secondary"
-          label={t('log.title')}
-          onPress={() => router.push({ pathname: '/log-listen', params: { albumId: album.id } })}
-          icon={<Ionicons name="add-circle-outline" size={18} color={colors.text} />}
-        />
         {timesListened ? <Text style={type.small}>{t('log.timesListened', { count: timesListened })}</Text> : null}
       </View>
 

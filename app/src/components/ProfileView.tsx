@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Avatar } from '@/components/Avatar';
+import { CollectionCard, type CollectionRow } from '@/components/CollectionCard';
+import { Cover } from '@/components/Cover';
 import { DiaryList, type DiaryRow } from '@/components/DiaryList';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
 import { Spread } from '@/components/Spread';
@@ -18,6 +20,7 @@ import { colors, radius, space, type } from '@/theme';
 
 type Favorite = { position: number; album: Album | null };
 type Tab = 'diary' | 'reviews' | 'collections' | 'shelf';
+type ShelfRow = { id: string; format: string; album: { id: string; title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null } | null };
 
 export function ProfileView({ username }: { username: string }) {
   const { t } = useTranslation();
@@ -35,6 +38,8 @@ export function ProfileView({ username }: { username: string }) {
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [albumsTotal, setAlbumsTotal] = useState(0);
   const [thisYear, setThisYear] = useState(0);
+  const [collections, setCollections] = useState<CollectionRow[]>([]);
+  const [shelf, setShelf] = useState<ShelfRow[]>([]);
 
   const load = useCallback(async () => {
     const { data: p } = await supabase.from('profiles').select('*').eq('username', username.toLowerCase()).maybeSingle<Profile>();
@@ -81,6 +86,29 @@ export function ProfileView({ username }: { username: string }) {
         .returns<ReviewRow[]>(),
     ]);
     setDiary(listens ?? []);
+
+    // Collections (others don't list "solo con enlace" ones) and the shelf.
+    let colQuery = supabase
+      .from('collections')
+      .select('id, title, kind, visibility, items_count, collection_albums(album:albums(cover_thumb_url, cover_url))')
+      .eq('owner_id', p.id)
+      .order('kind', { ascending: false })
+      .order('updated_at', { ascending: false })
+      .order('position', { referencedTable: 'collection_albums' })
+      .limit(4, { referencedTable: 'collection_albums' });
+    if (p.id !== me) colQuery = colQuery.eq('visibility', 'public');
+    const [{ data: cols }, { data: shelfRows }] = await Promise.all([
+      colQuery.returns<CollectionRow[]>(),
+      supabase
+        .from('shelf_items')
+        .select('id, format, album:albums(id, title, artist_credit, cover_thumb_url, cover_url)')
+        .eq('user_id', p.id)
+        .eq('status', 'owned')
+        .order('created_at', { ascending: false })
+        .returns<ShelfRow[]>(),
+    ]);
+    setCollections(cols ?? []);
+    setShelf(shelfRows ?? []);
     setReviews(revs ?? []);
     setAlbumsTotal(new Set((listens ?? []).map((l) => l.album?.id)).size);
     const year = String(new Date().getFullYear());
@@ -266,8 +294,36 @@ export function ProfileView({ username }: { username: string }) {
             ) : (
               <Text style={[type.small, styles.tabEmpty]}>{t('reviews.empty')}</Text>
             )
+          ) : tab === 'collections' ? (
+            collections.length ? (
+              collections.map((c) => <CollectionCard key={c.id} c={c} />)
+            ) : (
+              <Text style={[type.small, styles.tabEmpty]}>{follow === 'self' ? t('collection.noneMine') : t('collection.none')}</Text>
+            )
+          ) : shelf.length ? (
+            <View style={styles.shelfGrid}>
+              {shelf.map((it) =>
+                it.album ? (
+                  <Pressable
+                    key={it.id}
+                    style={styles.shelfTile}
+                    onPress={() => router.push({ pathname: '/album/[id]', params: { id: it.album!.id } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${it.album.title}, ${t(`shelf2.formats.${it.format}`)}`}
+                  >
+                    <View style={{ width: '100%', aspectRatio: 1 }}>
+                      <Cover uri={it.album.cover_thumb_url ?? it.album.cover_url} size={200} style={{ width: '100%', height: '100%' }} />
+                      <Text style={styles.formatBadge}>{t(`shelf2.formats.${it.format}`)}</Text>
+                    </View>
+                    <Text style={styles.shelfTitle} numberOfLines={1}>
+                      {it.album.title}
+                    </Text>
+                  </Pressable>
+                ) : null,
+              )}
+            </View>
           ) : (
-            <Text style={[type.small, styles.tabEmpty]}>{t('common.soon')}</Text>
+            <Text style={[type.small, styles.tabEmpty]}>{follow === 'self' ? t('shelf2.emptyMine') : t('shelf2.empty')}</Text>
           )}
         </View>
       ) : (
@@ -318,6 +374,22 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomColor: colors.accent },
   tabText: { color: colors.textMuted, fontWeight: '600', fontSize: 13 },
   tabEmpty: { paddingVertical: space.xl, textAlign: 'center' },
+  shelfGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingTop: space.lg },
+  shelfTile: { width: '30%', flexGrow: 1, maxWidth: '32%', gap: 4 },
+  shelfTitle: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  formatBadge: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    backgroundColor: colors.bg,
+    color: colors.text,
+    fontSize: 10,
+    fontWeight: '700',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
   sectionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

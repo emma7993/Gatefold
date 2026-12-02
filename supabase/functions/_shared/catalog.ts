@@ -566,3 +566,73 @@ export async function artistPage(http: Http, mbid: string): Promise<ArtistPage> 
     ...splitDiscography(disc['release-groups'] ?? []),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Barcodes (EAN-13 / UPC-A / EAN-8 on CDs, records and tapes)
+
+/** "0888750733320" and "888750733320" are the same product (EAN-13 vs UPC-A). */
+export function barcodeVariants(raw: string): string[] {
+  const code = raw.replace(/\D/g, '');
+  if (code.length < 8 || code.length > 14) return [];
+  const out = [code];
+  if (code.length === 13 && code.startsWith('0')) out.push(code.slice(1));
+  if (code.length === 12) out.push(`0${code}`);
+  return out;
+}
+
+type MbReleaseHit = MbRelease & { status?: string; 'release-group': { id: string; title: string } };
+
+export type ScannedEdition = {
+  rgMbid: string;
+  release: AlbumImport['release'] | null; // the exact edition, when MusicBrainz knows the barcode
+};
+
+export async function lookupBarcode(http: Http, raw: string): Promise<ScannedEdition | null> {
+  const variants = barcodeVariants(raw);
+  if (!variants.length) return null;
+
+  for (const code of variants) {
+    const data = await mbGet<{ releases?: MbReleaseHit[] }>(http, `/release?query=${encodeURIComponent(`barcode:${code}`)}&limit=5`);
+    const hits = (data.releases ?? []).filter((r) => r['release-group']?.id);
+    if (hits.length) {
+      const r = hits.find((h) => h.status === 'Official') ?? hits[0];
+      const media = r.media ?? [];
+      const label = r['label-info']?.[0];
+      return {
+        rgMbid: r['release-group'].id,
+        release: {
+          mbid: r.id,
+          title: r.title,
+          format: mapFormat(media[0]?.format),
+          format_detail: media.length ? media.map((m) => m.format ?? '?').join(' + ') : null,
+          country: r.country ?? null,
+          label: label?.label?.name ?? null,
+          catalog_number: label?.['catalog-number'] ?? null,
+          barcode: r.barcode || code,
+          release_date: parseMbDate(r.date).date,
+        },
+      };
+    }
+    await sleep(1100);
+  }
+
+  // Not in MusicBrainz: ask the stores what the product is, then find the album.
+  let found: { title: string; artist: string } | null = null;
+  for (const code of variants) {
+    const dz = await getJson<DeezerAlbum>(http, `https://api.deezer.com/album/upc:${code}`).catch(() => null);
+    if (dz && !dz.error && dz.title) {
+      found = { title: dz.title, artist: dz.artist?.name ?? '' };
+      break;
+    }
+    const it = await getJson<{ results: ItunesResult[] }>(http, `https://itunes.apple.com/lookup?upc=${code}&entity=album`).catch(() => null);
+    const hit = it?.results?.find((r) => r.collectionName);
+    if (hit) {
+      found = { title: hit.collectionName, artist: hit.artistName };
+      break;
+    }
+  }
+  if (!found) return null;
+  const results = await searchAlbums(http, `${found.artist} ${coreTitle(found.title)}`, 10);
+  const match = bestMatch(results.map((r) => ({ title: r.title, artist: r.artist_credit, url: r.mbid, id: r.mbid })), found.title, found.artist);
+  return match?.id ? { rgMbid: match.id, release: null } : null;
+}

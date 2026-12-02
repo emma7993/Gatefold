@@ -38,11 +38,11 @@ export default function TabsLayout() {
       <Tabs.Screen name="search" options={{ title: t('tabs.search'), tabBarIcon: icon('search-outline', 'search') }} />
       <Tabs.Screen
         name="log"
-        // ⊕ is not a tab: it opens the "Registrar escucha" sheet.
+        // ⊕ is not a tab: it opens the "Agregar a colección" sheet.
         listeners={{
           tabPress: (e) => {
             e.preventDefault();
-            router.push('/log-listen');
+            router.push('/add-to-collection');
           },
         }}
         options={{

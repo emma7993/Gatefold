@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { colors } from '@/theme';
@@ -33,44 +34,82 @@ export function Stars({ value, size = 14, color = colors.star }: { value: number
 }
 
 /**
- * Tap the left half of a star for ½, the right half for a full star.
- * Tapping the current value again clears the rating.
+ * Drag across the stars (or tap) like Letterboxd: every half star is a step.
+ * The whole row is one touch target, so the finger never has to hit a tiny
+ * half-star. Screen readers get an adjustable control (swipe up/down).
  */
 export function StarsInput({ value, onChange, size = 40 }: { value: number | null; onChange: (v: number | null) => void; size?: number }) {
   const { t } = useTranslation();
-  const v = value ?? 0;
+  const [preview, setPreview] = useState<number | null>(null);
+  const widthRef = useRef(size * 5);
+  const latest = useRef<number | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const toValue = (x: number) => Math.min(10, Math.max(1, Math.ceil((x / widthRef.current) * 10)));
+
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false, // don't let the ScrollView steal the drag
+        onPanResponderGrant: (e) => {
+          latest.current = toValue(e.nativeEvent.locationX);
+          setPreview(latest.current);
+        },
+        onPanResponderMove: (e) => {
+          latest.current = toValue(e.nativeEvent.locationX);
+          setPreview(latest.current);
+        },
+        onPanResponderRelease: () => {
+          if (latest.current != null) onChangeRef.current(latest.current);
+          setPreview(null);
+        },
+        onPanResponderTerminate: () => setPreview(null),
+      }),
+    [],
+  );
+
+  const shown = preview ?? value ?? 0;
+  const label = shown ? t('log.ratingValue', { value: starsLabel(shown) }) : t('log.noRating');
+
   return (
     <View style={{ gap: 6 }}>
-      <View style={styles.row} accessibilityRole="adjustable" accessibilityLabel={t('log.ratingLabel', { value: v ? starsLabel(v) : '0' })}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <View key={i} style={{ width: size, height: size }}>
-            <Ionicons name={iconFor(v, i)} size={size} color={v ? colors.star : colors.textFaint} />
-            <View style={StyleSheet.absoluteFill}>
-              <View style={{ flexDirection: 'row', flex: 1 }}>
-                {[1, 2].map((half) => {
-                  const target = i * 2 + half;
-                  return (
-                    <Pressable
-                      key={half}
-                      testID={`star-${target}`}
-                      style={{ flex: 1 }}
-                      hitSlop={{ top: 8, bottom: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('log.giveStars', { value: starsLabel(target) })}
-                      onPress={() => onChange(target === v ? null : target)}
-                    />
-                  );
-                })}
-              </View>
+      <View style={styles.inputRow}>
+        <View
+          testID="stars-input"
+          {...responder.panHandlers}
+          onLayout={(e) => (widthRef.current = e.nativeEvent.layout.width)}
+          style={[styles.row, { paddingVertical: 6 }, { cursor: 'pointer', userSelect: 'none', touchAction: 'none' } as object]}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={t('log.ratingLabel', { value: shown ? starsLabel(shown) : '0' })}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => {
+            const v = value ?? 0;
+            if (e.nativeEvent.actionName === 'increment') onChange(Math.min(10, v + 1));
+            if (e.nativeEvent.actionName === 'decrement') onChange(v <= 1 ? null : v - 1);
+          }}
+        >
+          {[0, 1, 2, 3, 4].map((i) => (
+            <View key={i} pointerEvents="none">
+              <Ionicons name={iconFor(shown, i)} size={size} color={shown ? colors.star : colors.textFaint} />
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
+        {value && !preview ? (
+          <Pressable onPress={() => onChange(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('log.clearRating')}>
+            <Ionicons name="close-circle" size={22} color={colors.textFaint} />
+          </Pressable>
+        ) : null}
       </View>
-      <Text style={{ color: colors.textMuted, fontSize: 13 }}>{v ? t('log.ratingValue', { value: starsLabel(v) }) : t('log.noRating')}</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 13 }}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
