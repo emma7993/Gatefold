@@ -14,7 +14,8 @@ export type DiaryRow = {
   rating: number | null;
   listened_via: 'streaming' | 'vinyl' | 'cd' | 'cassette' | 'other' | null;
   album: { id: string; title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null } | null;
-  reviews?: { id: string }[];
+  // One review per listen at most, so PostgREST returns an object (or null), not a list.
+  reviews?: { id: string } | { id: string }[] | null;
 };
 
 const VIA_ICON = { vinyl: 'disc', cd: 'disc-outline', cassette: 'recording-outline', streaming: 'radio-outline', other: 'musical-notes-outline' } as const;
@@ -53,7 +54,7 @@ export function DiaryList({ rows }: { rows: DiaryRow[] }) {
                   <Stars value={r.rating} size={12} />
                   {r.is_relisten ? <Ionicons name="refresh" size={13} color={colors.textMuted} /> : null}
                   {r.listened_via ? <Ionicons name={VIA_ICON[r.listened_via]} size={13} color={colors.textMuted} /> : null}
-                  {r.reviews?.length ? <Ionicons name="reader-outline" size={13} color={colors.textMuted} /> : null}
+                  {(Array.isArray(r.reviews) ? r.reviews.length > 0 : Boolean(r.reviews)) ? <Ionicons name="reader-outline" size={13} color={colors.textMuted} /> : null}
                 </View>
               </View>
             </Pressable>
