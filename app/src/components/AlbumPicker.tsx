@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { Cover } from '@/components/Cover';
 import { supabase } from '@/lib/supabase';
-import type { SearchResult } from '@/lib/types';
+import { albumKey } from '@/lib/albums';
+import type { SearchAll, SearchResult } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
 /** Search box + results; calls onPick with the chosen result (import is up to the caller). */
@@ -36,11 +37,11 @@ export function AlbumPicker({
     const id = ++req.current;
     setLoading(true);
     const h = setTimeout(async () => {
-      const { data } = await supabase.functions.invoke<{ results: SearchResult[] }>('catalog-search', { body: { q: query } });
+      const { data } = await supabase.functions.invoke<SearchAll>('catalog-search', { body: { q: query } });
       if (id !== req.current) return;
-      setResults(data?.results ?? []);
+      setResults(data?.albums ?? []);
       setLoading(false);
-    }, 380);
+    }, 250);
     return () => clearTimeout(h);
   }, [q]);
 
@@ -66,8 +67,8 @@ export function AlbumPicker({
       {hint && !q ? <Text style={type.small}>{hint}</Text> : null}
       {results.slice(0, 8).map((r) => (
         <Pressable
-          key={r.mbid}
-          testID={`pick-${r.mbid}`}
+          key={albumKey(r)}
+          testID={`pick-${albumKey(r)}`}
           onPress={() => onPick(r)}
           disabled={Boolean(busyMbid)}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
@@ -83,7 +84,7 @@ export function AlbumPicker({
               {[r.artist_credit, r.year].filter(Boolean).join(' · ')}
             </Text>
           </View>
-          {busyMbid === r.mbid ? <ActivityIndicator color={colors.accent} /> : <Ionicons name="add-circle-outline" size={22} color={colors.textMuted} />}
+          {busyMbid === albumKey(r) ? <ActivityIndicator color={colors.accent} /> : <Ionicons name="add-circle-outline" size={22} color={colors.textMuted} />}
         </Pressable>
       ))}
     </View>

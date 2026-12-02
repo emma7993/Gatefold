@@ -84,7 +84,7 @@ select lives_ok($$ select public.save_album(p_album_id => '00000000-0000-0000-00
 select results_eq($$ select c.title, c.visibility::text, count(ca.*)::int from public.collections c
                     left join public.collection_albums ca on ca.collection_id = c.id
                     where c.owner_id = auth.uid() and c.kind = 'listen_later' group by c.title, c.visibility $$,
-                  $$ values ('Por escuchar', 'private', 1) $$, 'one private "Por escuchar" with the album once');
+                  $$ values ('Escuchar después', 'private', 1) $$, 'one private "Escuchar después" with the album once');
 select lives_ok($$ select public.save_album(p_album_id => '00000000-0000-0000-0000-00000000a1b2', p_rating => 8::smallint, p_listen_later => false) $$,
                 'rating it later takes it out of the queue');
 select is((select count(*)::int from public.collection_albums ca join public.collections c on c.id = ca.collection_id where c.kind = 'listen_later'), 0,

@@ -1,6 +1,9 @@
-// Search: albums (default) or artists. MusicBrainz, re-ranked by popularity,
-// cached for 24 h. Albums already in our catalog carry their local `id`.
-import { normalize, searchAlbums, searchArtists, type SearchResult } from '../_shared/catalog.ts';
+// Search like Spotify: one query → top result, songs, artists, albums
+// (Deezer, popularity-ranked, ≈0.3 s), cached 24 h. Albums already in our
+// catalog carry their local `id`. type=albums/artists keep the MusicBrainz
+// search as a fallback when Deezer is unavailable.
+import { normalize, searchAlbums, searchArtists } from '../_shared/catalog.ts';
+import { searchAll, type SearchAll } from '../_shared/deezer.ts';
 import { adminClient, cors, json, readParams } from '../_shared/http.ts';
 
 const CACHE_HOURS = 24;
@@ -10,57 +13,40 @@ Deno.serve(async (req) => {
 
   const { q, type } = await readParams(req);
   const query = String(q ?? '').trim();
-  if (query.length < 2 || query.length > 100) return json({ results: [] });
+  if (query.length < 2 || query.length > 100) return json({ top: null, artists: [], albums: [], tracks: [] });
 
   const db = adminClient();
+  const key = `dz:${normalize(query)}`;
 
-  if (type === 'artists') {
-    const key = `artists:${normalize(query)}`;
-    const { data: cached } = await db.from('catalog_search_cache').select('results, fetched_at').eq('q', key).maybeSingle();
-    if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_HOURS * 3600_000) return json({ results: cached.results });
-    try {
-      const results = await searchArtists(fetch, query, 12);
-      await db.from('catalog_search_cache').upsert({ q: key, results, fetched_at: new Date().toISOString() });
-      return json({ results });
-    } catch (e) {
-      return json({ results: cached?.results ?? [], degraded: true, error: String(e) });
-    }
-  }
-
-  const key = normalize(query);
-
-  let results: (SearchResult & { id?: string | null })[] | null = null;
+  let result: SearchAll | null = null;
   const { data: cached } = await db.from('catalog_search_cache').select('results, fetched_at').eq('q', key).maybeSingle();
-  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_HOURS * 3600_000) {
-    results = cached.results;
-  }
+  if (cached && Date.now() - new Date(cached.fetched_at).getTime() < CACHE_HOURS * 3600_000) result = cached.results as SearchAll;
 
-  if (!results) {
+  if (!result) {
     try {
-      results = await searchAlbums(fetch, query, 15);
-      await db.from('catalog_search_cache').upsert({ q: key, results, fetched_at: new Date().toISOString() });
-    } catch (e) {
-      // MusicBrainz busy or down: fall back to what we already have.
-      const { data: local } = await db.rpc('search_albums', { q: query, max_results: 15 });
-      return json({
-        degraded: true,
-        error: String(e),
-        results: (local ?? []).map((a: Record<string, unknown>) => ({
-          id: a.id, mbid: a.mbid, title: a.title, artist_credit: a.artist_credit,
-          year: a.release_date ? Number(String(a.release_date).slice(0, 4)) : null,
-          primary_type: a.primary_type, secondary_types: a.secondary_types, cover_thumb_url: a.cover_thumb_url,
-        })),
-      });
+      result = await searchAll(fetch, query);
+      if (result.albums.length || result.artists.length || result.tracks.length) {
+        await db.from('catalog_search_cache').upsert({ q: key, results: result, fetched_at: new Date().toISOString() });
+      }
+    } catch {
+      // Deezer down: MusicBrainz as a slower fallback.
+      const [albums, artists] = await Promise.all([
+        type === 'artists' ? [] : searchAlbums(fetch, query, 15).catch(() => []),
+        type === 'albums' ? [] : searchArtists(fetch, query, 8).catch(() => []),
+      ]);
+      return json({ degraded: true, top: null, tracks: [], albums: albums.map((a) => ({ ...a, id: null, deezer_id: null })), artists: [], mb_artists: artists });
     }
   }
 
-  const mbids = results.map((r) => r.mbid);
-  const { data: local } = await db.from('albums').select('id, mbid, cover_thumb_url').in('mbid', mbids);
-  const byMbid = new Map((local ?? []).map((a) => [a.mbid, a]));
+  // Attach local ids so known albums open instantly.
+  const ids = [...new Set([...result.albums.map((a) => a.deezer_id), ...(result.top?.kind === 'album' ? [result.top.item.deezer_id] : [])])];
+  const { data: local } = ids.length ? await db.from('albums').select('id, deezer_id').in('deezer_id', ids) : { data: [] };
+  const byDz = new Map((local ?? []).map((a) => [Number(a.deezer_id), a.id]));
+  const withId = <T extends { deezer_id: number }>(a: T) => ({ ...a, id: byDz.get(a.deezer_id) ?? null });
   return json({
-    results: results.map((r) => {
-      const l = byMbid.get(r.mbid);
-      return { ...r, id: l?.id ?? null, cover_thumb_url: l?.cover_thumb_url ?? r.cover_thumb_url };
-    }),
+    top: result.top?.kind === 'album' ? { kind: 'album', item: withId(result.top.item) } : result.top,
+    artists: result.artists,
+    albums: result.albums.map(withId),
+    tracks: result.tracks,
   });
 });

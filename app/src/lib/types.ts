@@ -58,13 +58,16 @@ export type AlbumDetail = Album & {
   tracklist: Track[];
   album_links: AlbumLink[];
   album_stats: AlbumStats | AlbumStats[] | null;
-  album_artists?: { position: number; artist: { mbid: string | null; name: string } | null }[];
+  album_artists?: { position: number; artist: { mbid: string | null; deezer_id?: number | null; name: string } | null }[];
 };
 
-/** One row of catalog-search. `id` is set when the album is already in our catalog. */
+/** An album result. `id` is set when it is already in our catalog; otherwise
+ *  it is imported on open from Deezer (`deezer_id`) or MusicBrainz (`mbid`). */
 export type SearchResult = {
   id: string | null;
-  mbid: string;
+  mbid?: string | null;
+  deezer_id?: number | null;
+  cover_url?: string | null;
   title: string;
   artist_credit: string;
   year: number | null;
@@ -84,8 +87,29 @@ export type ArtistResult = {
   begin_year: number | null;
 };
 
+/** Artist page: from Deezer (picture, fans, singles) or MusicBrainz (genres, area). */
 export type ArtistPage = {
-  artist: ArtistResult & { genres: string[]; area: string | null; end_year: number | null };
+  source?: 'deezer';
+  artist: Partial<ArtistResult> & {
+    name: string;
+    genres?: string[];
+    area?: string | null;
+    end_year?: number | null;
+    picture?: string | null;
+    fans?: number;
+  };
   albums: SearchResult[];
   eps: SearchResult[];
+  singles?: SearchResult[];
 };
+
+export type ArtistHit = { deezer_id: number; name: string; picture: string | null; fans: number };
+export type TrackHit = {
+  deezer_id: number;
+  title: string;
+  artist: string;
+  duration: number | null;
+  album: { deezer_id: number; title: string; cover_thumb_url: string | null };
+};
+export type TopHit = { kind: 'artist'; item: ArtistHit } | { kind: 'album'; item: SearchResult } | { kind: 'track'; item: TrackHit };
+export type SearchAll = { top: TopHit | null; artists: ArtistHit[]; albums: SearchResult[]; tracks: TrackHit[]; degraded?: boolean };

@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AlbumPicker } from '@/components/AlbumPicker';
 import { Cover } from '@/components/Cover';
 import { Button, Screen } from '@/components/ui';
-import { ensureAlbumId } from '@/lib/albums';
+import { albumKey, ensureAlbumId } from '@/lib/albums';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { Album, SearchResult } from '@/lib/types';
@@ -43,7 +43,7 @@ export default function Top4Editor() {
   }, [me]);
 
   async function pick(r: SearchResult) {
-    setBusy(r.mbid);
+    setBusy(albumKey(r));
     setError(null);
     const id = await ensureAlbumId(r);
     setBusy(null);

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,11 +7,12 @@ import { useTranslation } from 'react-i18next';
 
 import { Cover } from '@/components/Cover';
 import { EmptyState, Screen } from '@/components/ui';
-import { openAlbum } from '@/lib/albums';
+import { albumKey, openAlbum } from '@/lib/albums';
 import { supabase } from '@/lib/supabase';
 import type { ArtistPage, SearchResult } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
+// `mbid` is a MusicBrainz id or "dz-<Deezer id>".
 export default function ArtistScreen() {
   const { t } = useTranslation();
   const { mbid } = useLocalSearchParams<{ mbid: string }>();
@@ -32,12 +34,12 @@ export default function ArtistScreen() {
   }, [mbid]);
 
   async function open(item: SearchResult) {
-    setOpening(item.mbid);
+    const key = albumKey(item);
+    setOpening(key);
     setOpenError(false);
     const id = await openAlbum(item);
     setOpening(null);
     if (!id) setOpenError(true);
-    else setPage((p) => p && { ...p, albums: p.albums.map((a) => (a.mbid === item.mbid ? { ...a, id } : a)), eps: p.eps.map((a) => (a.mbid === item.mbid ? { ...a, id } : a)) });
   }
 
   if (failed) return <Screen><EmptyState title={t('artist.notFound')} /></Screen>;
@@ -51,23 +53,40 @@ export default function ArtistScreen() {
 
   const { artist } = page;
   const years = artist.begin_year ? `${artist.begin_year}${artist.end_year ? `–${artist.end_year}` : ''}` : null;
+  const fans = artist.fans ? new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(artist.fans) : null;
+  const sections: [string, SearchResult[]][] = [
+    [t('artist.albums'), page.albums],
+    [t('artist.eps'), page.eps],
+    [t('artist.singles'), page.singles ?? []],
+  ];
 
   return (
     <Screen scroll style={{ gap: space.xl, paddingBottom: space.xxl * 2 }}>
       <Stack.Screen options={{ title: '' }} />
       <View style={styles.header}>
-        <View style={styles.badge}>
-          <Ionicons name={artist.type === 'Group' ? 'people' : 'person'} size={34} color={colors.accent} />
-        </View>
+        {artist.picture ? (
+          <Image source={{ uri: artist.picture }} style={styles.photo} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={[styles.photo, styles.badge]}>
+            <Ionicons name={artist.type === 'Group' ? 'people' : 'person'} size={34} color={colors.accent} />
+          </View>
+        )}
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[type.display, { fontSize: 28 }]}>{artist.name}</Text>
           <Text style={type.small}>
-            {[artist.type === 'Group' ? t('artist.group') : artist.type === 'Person' ? t('artist.person') : null, artist.area, years].filter(Boolean).join(' · ')}
+            {[
+              artist.type === 'Group' ? t('artist.group') : artist.type === 'Person' ? t('artist.person') : null,
+              artist.area,
+              years,
+              fans ? t('artist.fans', { count: fans as unknown as number }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
       </View>
 
-      {artist.genres.length ? (
+      {artist.genres?.length ? (
         <View style={styles.chips}>
           {artist.genres.map((g) => (
             <Text key={g} style={styles.chip}>
@@ -78,32 +97,20 @@ export default function ArtistScreen() {
       ) : null}
 
       {openError ? <Text style={[type.small, { color: colors.danger }]}>{t('search.importError')}</Text> : null}
+      {sections.every(([, list]) => !list.length) ? <Text style={type.small}>{t('artist.empty')}</Text> : null}
 
-      {page.albums.length === 0 && page.eps.length === 0 ? <Text style={type.small}>{t('artist.empty')}</Text> : null}
-
-      {page.albums.length ? (
-        <View style={{ gap: space.md }}>
-          <Text style={type.label}>{t('artist.albums')}</Text>
-          <View style={styles.grid}>
-            {page.albums.map((a) => (
-              <AlbumTile key={a.mbid} item={a} loading={opening === a.mbid} disabled={opening !== null} onPress={() => open(a)} />
-            ))}
+      {sections.map(([title, list]) =>
+        list.length ? (
+          <View key={title} style={{ gap: space.md }}>
+            <Text style={type.label}>{title}</Text>
+            <View style={styles.grid}>
+              {list.map((a) => (
+                <AlbumTile key={albumKey(a)} item={a} loading={opening === albumKey(a)} disabled={opening !== null} onPress={() => open(a)} />
+              ))}
+            </View>
           </View>
-        </View>
-      ) : null}
-
-      {page.eps.length ? (
-        <View style={{ gap: space.md }}>
-          <Text style={type.label}>{t('artist.eps')}</Text>
-          <View style={styles.grid}>
-            {page.eps.map((a) => (
-              <AlbumTile key={a.mbid} item={a} loading={opening === a.mbid} disabled={opening !== null} onPress={() => open(a)} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      <Text style={[type.small, { color: colors.textFaint, fontSize: 12 }]}>{t('album.credits')}</Text>
+        ) : null,
+      )}
     </Screen>
   );
 }
@@ -135,16 +142,8 @@ function AlbumTile({ item, loading, disabled, onPress }: { item: SearchResult; l
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  badge: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: colors.inner,
-    borderWidth: 1,
-    borderColor: colors.innerLine,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  photo: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.surface },
+  badge: { borderWidth: 1, borderColor: colors.innerLine, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.inner },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   chip: {
     color: colors.textMuted,

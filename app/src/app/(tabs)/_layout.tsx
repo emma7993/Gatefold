@@ -5,6 +5,7 @@ import { StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { badgeInset } from '@/lib/webInsets';
 import { colors } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -27,9 +28,9 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.bg,
           borderTopColor: colors.border,
-          height: 68 + insets.bottom,
+          height: 68 + insets.bottom + badgeInset,
           paddingTop: 4,
-          paddingBottom: Math.max(insets.bottom, 8),
+          paddingBottom: Math.max(insets.bottom, 8) + badgeInset,
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
       }}

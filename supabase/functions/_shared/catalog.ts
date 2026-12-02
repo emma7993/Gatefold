@@ -587,11 +587,9 @@ export type ScannedEdition = {
   release: AlbumImport['release'] | null; // the exact edition, when MusicBrainz knows the barcode
 };
 
-export async function lookupBarcode(http: Http, raw: string): Promise<ScannedEdition | null> {
-  const variants = barcodeVariants(raw);
-  if (!variants.length) return null;
-
-  for (const code of variants) {
+/** The exact edition (format, country, label) MusicBrainz knows for a barcode. */
+export async function mbReleaseByBarcode(http: Http, raw: string): Promise<ScannedEdition | null> {
+  for (const code of barcodeVariants(raw)) {
     const data = await mbGet<{ releases?: MbReleaseHit[] }>(http, `/release?query=${encodeURIComponent(`barcode:${code}`)}&limit=5`);
     const hits = (data.releases ?? []).filter((r) => r['release-group']?.id);
     if (hits.length) {
@@ -615,6 +613,15 @@ export async function lookupBarcode(http: Http, raw: string): Promise<ScannedEdi
     }
     await sleep(1100);
   }
+  return null;
+}
+
+export async function lookupBarcode(http: Http, raw: string): Promise<ScannedEdition | null> {
+  const variants = barcodeVariants(raw);
+  if (!variants.length) return null;
+
+  const exact = await mbReleaseByBarcode(http, raw);
+  if (exact) return exact;
 
   // Not in MusicBrainz: ask the stores what the product is, then find the album.
   let found: { title: string; artist: string } | null = null;

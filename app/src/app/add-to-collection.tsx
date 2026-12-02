@@ -8,7 +8,7 @@ import { AlbumPicker } from '@/components/AlbumPicker';
 import { Cover } from '@/components/Cover';
 import { StarsInput } from '@/components/Stars';
 import { Button, Field, Screen, ToggleRow } from '@/components/ui';
-import { ensureAlbumId, localDate } from '@/lib/albums';
+import { albumKey, ensureAlbumId, localDate } from '@/lib/albums';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { Album, SearchResult } from '@/lib/types';
@@ -110,7 +110,7 @@ export default function AddToCollection() {
   const updating = alreadyIn.length > 0 || (state?.formats.length ?? 0) > 0;
 
   async function pick(r: SearchResult) {
-    setImporting(r.mbid);
+    setImporting(albumKey(r));
     setError(null);
     const id = await ensureAlbumId(r);
     setImporting(null);
@@ -119,7 +119,7 @@ export default function AddToCollection() {
       return;
     }
     setState(null);
-    setAlbum({ id, mbid: r.mbid, title: r.title, artist_credit: r.artist_credit, release_date: r.year ? `${r.year}-01-01` : null, cover_url: r.cover_thumb_url, cover_thumb_url: r.cover_thumb_url });
+    setAlbum({ id, mbid: r.mbid ?? null, title: r.title, artist_credit: r.artist_credit, release_date: r.year ? `${r.year}-01-01` : null, cover_url: r.cover_thumb_url, cover_thumb_url: r.cover_thumb_url });
   }
 
   function toggle<T>(set: Set<T>, value: T): Set<T> {
@@ -276,6 +276,9 @@ export default function AddToCollection() {
                   </View>
                 </Pressable>
               ))}
+              {creating ? (
+                <Text style={type.small}>{t('add.newCollectionName')}</Text>
+              ) : null}
               {creating ? (
                 <View style={[styles.collection, styles.collectionOn]}>
                   <Ionicons name="add-circle" size={22} color={colors.accent} />

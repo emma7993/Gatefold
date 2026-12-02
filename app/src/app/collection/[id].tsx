@@ -31,7 +31,7 @@ export default function CollectionScreen() {
     const [{ data }, { data: rows }] = await Promise.all([
       supabase
         .from('collections')
-        .select('id, title, description, kind, visibility, is_ranked, items_count, owner:profiles(username)')
+        .select('id, title, description, kind, visibility, is_ranked, items_count, owner:profiles!collections_owner_id_fkey(username)')
         .eq('id', id)
         .maybeSingle<CollectionDetail>(),
       supabase

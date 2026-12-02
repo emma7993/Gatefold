@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { badgeInset } from '@/lib/webInsets';
 import { colors, radius, space, type } from '@/theme';
 
 export function Screen({ children, scroll = false, style }: { children: ReactNode; scroll?: boolean; style?: ViewStyle }) {
@@ -21,6 +22,7 @@ export function Screen({ children, scroll = false, style }: { children: ReactNod
       {scroll ? (
         <ScrollView contentContainerStyle={[styles.content, style]} keyboardShouldPersistTaps="handled">
           {children}
+          {badgeInset ? <View style={{ height: badgeInset }} /> : null}
         </ScrollView>
       ) : (
         <View style={[styles.content, { flex: 1 }, style]}>{children}</View>

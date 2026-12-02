@@ -40,7 +40,7 @@ export default function AlbumScreen() {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('albums')
-      .select('*, album_links(platform, url, source, is_search_fallback), album_stats(*), album_artists(position, artist:artists(mbid, name))')
+      .select('*, album_links(platform, url, source, is_search_fallback), album_stats(*), album_artists(position, artist:artists(mbid, deezer_id, name))')
       .eq('id', id)
       .maybeSingle<AlbumDetail>();
     if (!data) {
@@ -51,7 +51,7 @@ export default function AlbumScreen() {
 
     const { data: revs } = await supabase
       .from('reviews')
-      .select('id, body, likes_count, created_at, author:profiles(username, display_name, avatar_url), listen:listens(rating, listened_on, is_relisten)')
+      .select('id, body, likes_count, created_at, author:profiles!reviews_user_id_fkey(username, display_name, avatar_url), listen:listens(rating, listened_on, is_relisten)')
       .eq('album_id', id)
       .order('likes_count', { ascending: false })
       .order('created_at', { ascending: false })
@@ -164,7 +164,8 @@ export default function AlbumScreen() {
   const year = album.release_date?.slice(0, 4);
   const totalMs = album.tracklist.reduce((sum, tr) => sum + (tr.length_ms ?? 0), 0);
   const S = Math.min(150, Math.floor((width - 32) / 2.5));
-  const mainArtist = [...(album.album_artists ?? [])].sort((a, b) => a.position - b.position).find((x) => x.artist?.mbid)?.artist as { mbid: string; name: string } | undefined;
+  const firstArtist = [...(album.album_artists ?? [])].sort((a, b) => a.position - b.position).find((x) => x.artist?.mbid || x.artist?.deezer_id)?.artist;
+  const mainArtist = firstArtist ? { mbid: firstArtist.mbid ?? `dz-${firstArtist.deezer_id}` } : undefined;
 
   return (
     <Screen scroll style={{ gap: space.xl, paddingBottom: space.xxl * 2 }}>
