@@ -121,6 +121,7 @@ export default function Settings() {
       </View>
 
       <Button variant="secondary" label={t('taste.edit')} onPress={() => router.push('/taste-edit')} />
+      <Button variant="secondary" label={t('feedback.title')} onPress={() => router.push('/feedback')} />
 
       <Section title={t('settings.account')}>
         {isGuest ? (

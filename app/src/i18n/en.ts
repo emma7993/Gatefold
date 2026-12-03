@@ -46,6 +46,17 @@ const en: Strings = {
     amazon_music: 'Amazon Music',
   },
   tabs: { home: 'Home', search: 'Search', log: 'Add', shelf: 'Shelf', profile: 'Profile' },
+  feedback: {
+    title: 'Send feedback',
+    beta: 'Beta · Feedback',
+    intro: 'Thanks for testing Gatefold! Tell us what you liked, what was confusing or what broke.',
+    area: 'Which part?',
+    areas: { home: 'Home', search: 'Search', album: 'Album page', add: 'Add', shelf: 'Shelf', profile: 'Profile', other: 'Something else' },
+    placeholder: 'Write your feedback here…',
+    send: 'Send',
+    sent: 'Got it! Thank you.',
+    another: 'Send another',
+  },
   taste: {
     track: 'Track {{n}} of {{total}}',
     next: 'Next',

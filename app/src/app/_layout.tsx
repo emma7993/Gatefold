@@ -90,6 +90,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-to-collection" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="scan" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
+        <Stack.Screen name="feedback" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="taste-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
       </Stack.Protected>
     </Stack>

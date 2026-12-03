@@ -51,6 +51,17 @@ const es = {
     amazon_music: 'Amazon Music',
   },
   tabs: { home: 'Inicio', search: 'Buscar', log: 'Agregar', shelf: 'Estante', profile: 'Perfil' },
+  feedback: {
+    title: 'Enviar comentarios',
+    beta: 'Beta · Comentarios',
+    intro: '¡Gracias por probar Gatefold! Cuéntanos qué te gustó, qué no entendiste o qué falló.',
+    area: '¿Sobre qué parte?',
+    areas: { home: 'Inicio', search: 'Buscar', album: 'Página de disco', add: 'Agregar', shelf: 'Estante', profile: 'Perfil', other: 'Otra cosa' },
+    placeholder: 'Escribe aquí tu comentario…',
+    send: 'Enviar',
+    sent: '¡Recibido! Gracias.',
+    another: 'Enviar otro',
+  },
   taste: {
     track: 'Pista {{n}} de {{total}}',
     next: 'Siguiente',
