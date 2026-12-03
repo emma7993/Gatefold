@@ -4,6 +4,8 @@
 {
   "name": "gatefold",
   "compatibility_date": "2026-12-01",
+  // Before deploying: avoid "@" in asset paths (Cloudflare redirect loop on icon fonts).
+  "build": { "command": "node scripts/fix-web-assets.mjs dist" },
   "assets": {
     "directory": "./dist",
     // Expo Router is a single-page app: unknown paths serve index.html.
