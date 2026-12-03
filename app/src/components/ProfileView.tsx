@@ -80,7 +80,7 @@ export function ProfileView({ username }: { username: string }) {
         .returns<DiaryRow[]>(),
       supabase
         .from('reviews')
-        .select('id, body, likes_count, created_at, album:albums(id, title, artist_credit, cover_thumb_url, cover_url), listen:listens(rating, listened_on, is_relisten)')
+        .select('id, body, likes_count, comments_count, created_at, album:albums(id, title, artist_credit, cover_thumb_url, cover_url), listen:listens(rating, listened_on, is_relisten)')
         .eq('user_id', p.id)
         .order('created_at', { ascending: false })
         .limit(50)
@@ -235,8 +235,8 @@ export function ProfileView({ username }: { username: string }) {
               </View>
             </View>
             <View style={{ gap: 2 }}>
-              <Count value={profile.followers_count} label={t('profile.followers')} />
-              <Count value={profile.following_count} label={t('profile.following')} />
+              <Count value={profile.followers_count} label={t('profile.followers')} onPress={canSeeContent ? () => router.push({ pathname: '/follows', params: { username: profile.username, tab: 'followers' } }) : undefined} />
+              <Count value={profile.following_count} label={t('profile.following')} onPress={canSeeContent ? () => router.push({ pathname: '/follows', params: { username: profile.username, tab: 'following' } }) : undefined} />
               {canSeeContent ? <Text style={type.small}>{t('diary.albumsTotal', { count: albumsTotal })} · {t('diary.thisYear', { count: thisYear })}</Text> : null}
             </View>
           </View>
@@ -367,11 +367,13 @@ export function ProfileView({ username }: { username: string }) {
   );
 }
 
-function Count({ value, label }: { value: number; label: string }) {
+function Count({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
-    <Text style={type.small}>
-      <Text style={{ color: colors.text, fontWeight: '700' }}>{value}</Text> {label}
-    </Text>
+    <Pressable onPress={onPress} disabled={!onPress} hitSlop={4} accessibilityRole={onPress ? 'button' : undefined}>
+      <Text style={type.small}>
+        <Text style={{ color: colors.text, fontWeight: '700' }}>{value}</Text> {label}
+      </Text>
+    </Pressable>
   );
 }
 

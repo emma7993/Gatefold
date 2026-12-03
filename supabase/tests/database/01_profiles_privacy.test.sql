@@ -65,8 +65,8 @@ select is((select count(*)::int from public.notifications where type = 'follow_r
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
 select is((select count(*)::int from public.listens where user_id = '00000000-0000-0000-0000-0000000000c3'), 1,
           'accepted follower sees the private diary');
-select is((select count(*)::int from public.get_feed()), 1, 'accepted follower gets the activity in the feed');
-select is((select meta ->> 'excerpt' from public.get_feed() limit 1), 'Disco precioso',
+select is((select count(*)::int from public.get_feed() where verb = 'logged'), 1, 'accepted follower gets the activity in the feed');
+select is((select meta ->> 'excerpt' from public.get_feed() where verb = 'logged' limit 1), 'Disco precioso',
           'feed item carries the review excerpt');
 select is((select count(*)::int from public.notifications where type = 'follow_accepted'), 1,
           'requester is told the request was accepted');

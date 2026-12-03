@@ -51,7 +51,7 @@ export default function AlbumScreen() {
 
     const { data: revs } = await supabase
       .from('reviews')
-      .select('id, body, likes_count, created_at, author:profiles!reviews_user_id_fkey(username, display_name, avatar_url), listen:listens(rating, listened_on, is_relisten)')
+      .select('id, body, likes_count, comments_count, created_at, author:profiles!reviews_user_id_fkey(username, display_name, avatar_url), listen:listens(rating, listened_on, is_relisten)')
       .eq('album_id', id)
       .order('likes_count', { ascending: false })
       .order('created_at', { ascending: false })

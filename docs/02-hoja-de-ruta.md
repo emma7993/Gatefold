@@ -7,9 +7,11 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: tarjetas para compartir (colección, Top 4, reseña) como imagen 4:5, desde la web.
 - Pendiente: tarjetas desde la app nativa (react-native-view-shot) y vista previa del enlace en redes (Open Graph, fase 6).
 
-## Fase 5 · Social
-- Feed de actividad de quienes sigues, me gusta y comentarios, notificaciones push.
-- Aceptar o rechazar solicitudes de seguimiento (cuentas privadas).
+## Fase 5 · Social ✅ (4 dic 2026)
+- Hecho: Inicio «Para ti / Siguiendo» (feed de quienes sigues: calificaciones, reseñas, físicos, colecciones, a quién siguen), sugerencias de gente para seguir.
+- Hecho: notificaciones con campana y contador; aceptar o rechazar solicitudes de seguimiento.
+- Hecho: me gusta y comentarios en reseñas (página de reseña), me gusta en colecciones, listas de seguidores y seguidos.
+- Pendiente: notificaciones push (con la app nativa), menciones @, bloquear y reportar desde la interfaz.
 
 ## Fase 6 · Web pública y lanzamiento
 - Web de solo lectura para perfiles, colecciones y reseñas compartidas; enlaces universales.

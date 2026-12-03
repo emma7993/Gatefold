@@ -13,6 +13,7 @@ export type ReviewRow = {
   id: string;
   body: string;
   likes_count: number;
+  comments_count?: number;
   created_at: string;
   author?: { username: string | null; display_name: string | null; avatar_url: string | null } | null;
   album?: { id: string; title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null } | null;
@@ -27,16 +28,18 @@ export function ReviewCard({
   onToggleLike,
   showAlbum = false,
   showAuthor = true,
+  full = false,
 }: {
   review: ReviewRow;
   liked: boolean;
   onToggleLike?: () => void;
   showAlbum?: boolean;
   showAuthor?: boolean;
+  full?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const long = review.body.length > LONG;
+  const long = !full && review.body.length > LONG;
   const body = long && !expanded ? `${review.body.slice(0, LONG).trimEnd()}…` : review.body;
   const date = new Date(review.listen?.listened_on ?? review.created_at).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -80,7 +83,9 @@ export function ReviewCard({
         </Text>
       </View>
 
-      <Text style={styles.body}>{body}</Text>
+      <Pressable disabled={full} onPress={() => router.push({ pathname: '/review/[id]', params: { id: review.id } })} accessibilityRole={full ? undefined : 'button'}>
+        <Text style={styles.body}>{body}</Text>
+      </Pressable>
       {long ? (
         <Pressable onPress={() => setExpanded(!expanded)} hitSlop={8} accessibilityRole="button">
           <Text style={{ color: colors.accent, fontWeight: '600' }}>{expanded ? t('reviews.less') : t('reviews.more')}</Text>
@@ -98,6 +103,17 @@ export function ReviewCard({
       >
         <Ionicons name={liked ? 'heart' : 'heart-outline'} size={18} color={liked ? colors.accent : colors.textMuted} />
         <Text style={[type.small, liked && { color: colors.accent }]}>{review.likes_count}</Text>
+      </Pressable>
+      <Pressable
+        testID={`comments-${review.id}`}
+        onPress={() => router.push({ pathname: '/review/[id]', params: { id: review.id } })}
+        disabled={full}
+        style={styles.like}
+        accessibilityRole="button"
+        accessibilityLabel={t('reviews.comments', { count: review.comments_count ?? 0 })}
+      >
+        <Ionicons name="chatbubble-outline" size={17} color={colors.textMuted} />
+        <Text style={type.small}>{review.comments_count ?? 0}</Text>
       </Pressable>
       <Pressable
         testID={`share-review-${review.id}`}

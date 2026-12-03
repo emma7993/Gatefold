@@ -20,6 +20,7 @@ type CollectionDetail = {
   visibility: 'public' | 'unlisted' | 'private';
   is_ranked: boolean;
   items_count: number;
+  likes_count: number;
   owner: { username: string | null } | null;
 };
 
@@ -30,12 +31,13 @@ export default function CollectionScreen() {
   const [c, setC] = useState<CollectionDetail | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [missing, setMissing] = useState(false);
+  const [liked, setLiked] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data }, { data: rows }] = await Promise.all([
       supabase
         .from('collections')
-        .select('id, owner_id, title, description, kind, visibility, is_ranked, items_count, owner:profiles!collections_owner_id_fkey(username)')
+        .select('id, owner_id, title, description, kind, visibility, is_ranked, items_count, likes_count, owner:profiles!collections_owner_id_fkey(username)')
         .eq('id', id)
         .maybeSingle<CollectionDetail>(),
       supabase
@@ -46,18 +48,37 @@ export default function CollectionScreen() {
         .order('id')
         .returns<Item[]>(),
     ]);
+    if (session?.user.id) {
+      const { data: l } = await supabase.from('collection_likes').select('collection_id').eq('collection_id', id).eq('user_id', session.user.id).maybeSingle();
+      setLiked(Boolean(l));
+    }
     if (!data) setMissing(true);
     else {
       setC(data);
       setItems(rows ?? []);
     }
-  }, [id]);
+  }, [id, session?.user.id]);
 
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
+
+  async function toggleLike() {
+    const me = session?.user.id;
+    if (!me || !c) return;
+    const next = !liked;
+    setLiked(next);
+    setC({ ...c, likes_count: c.likes_count + (next ? 1 : -1) });
+    const { error } = next
+      ? await supabase.from('collection_likes').insert({ user_id: me, collection_id: c.id })
+      : await supabase.from('collection_likes').delete().eq('user_id', me).eq('collection_id', c.id);
+    if (error) {
+      setLiked(!next);
+      setC(c);
+    }
+  }
 
   if (missing) return <Screen><EmptyState title={t('collection.notFound')} /></Screen>;
   if (!c) return <Screen><ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} /></Screen>;
@@ -68,6 +89,12 @@ export default function CollectionScreen() {
       <View style={{ gap: 4 }}>
         <View style={styles.titleRow}>
           <Text style={[type.display, { fontSize: 28, flex: 1 }]}>{c.kind === 'listen_later' ? t('add.listenLater') : c.title}</Text>
+          {session?.user.id !== c.owner_id && c.kind === 'custom' ? (
+            <Pressable testID="like-collection" onPress={toggleLike} style={styles.editBtn} accessibilityRole="button" accessibilityState={{ selected: liked }} accessibilityLabel={t('collection.like')}>
+              <Ionicons name={liked ? 'heart' : 'heart-outline'} size={16} color={liked ? colors.accent : colors.text} />
+              {c.likes_count ? <Text style={styles.editText}>{c.likes_count}</Text> : null}
+            </Pressable>
+          ) : null}
           <Pressable
             testID="share-collection"
             onPress={() => router.push({ pathname: '/share-card', params: { kind: 'collection', id: c.id } })}
@@ -91,7 +118,7 @@ export default function CollectionScreen() {
           ) : null}
         </View>
         <Text style={type.small}>
-          {[c.owner?.username ? t('collection.by', { username: c.owner.username }) : null, t('collection.items', { count: c.items_count }), c.visibility !== 'public' ? t(`collection.visibility.${c.visibility}`) : null]
+          {[c.owner?.username ? t('collection.by', { username: c.owner.username }) : null, t('collection.items', { count: c.items_count }), session?.user.id === c.owner_id && c.likes_count ? t('collection.likes', { count: c.likes_count }) : null, c.visibility !== 'public' ? t(`collection.visibility.${c.visibility}`) : null]
             .filter(Boolean)
             .join(' · ')}
         </Text>

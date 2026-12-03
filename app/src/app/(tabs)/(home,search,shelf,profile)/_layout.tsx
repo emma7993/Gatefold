@@ -27,6 +27,9 @@ export default function TabStack() {
       <Stack.Screen name="u/[username]" options={pushed} />
       <Stack.Screen name="settings/index" options={pushed} />
       <Stack.Screen name="top4" options={pushed} />
+      <Stack.Screen name="notifications" options={pushed} />
+      <Stack.Screen name="review/[id]" options={pushed} />
+      <Stack.Screen name="follows" options={pushed} />
     </Stack>
   );
 }
