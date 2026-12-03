@@ -68,6 +68,15 @@ export default function CollectionScreen() {
       <View style={{ gap: 4 }}>
         <View style={styles.titleRow}>
           <Text style={[type.display, { fontSize: 28, flex: 1 }]}>{c.kind === 'listen_later' ? t('add.listenLater') : c.title}</Text>
+          <Pressable
+            testID="share-collection"
+            onPress={() => router.push({ pathname: '/share-card', params: { kind: 'collection', id: c.id } })}
+            style={styles.editBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('share.action')}
+          >
+            <Ionicons name="share-outline" size={16} color={colors.text} />
+          </Pressable>
           {session?.user.id === c.owner_id ? (
             <Pressable
               testID="edit-collection"
@@ -110,6 +119,11 @@ export default function CollectionScreen() {
               <Text style={type.small} numberOfLines={1}>
                 {it.album.artist_credit}
               </Text>
+              {it.note ? (
+                <Text style={styles.note} numberOfLines={3}>
+                  “{it.note}”
+                </Text>
+              ) : null}
             </Pressable>
           ) : null,
         )}
@@ -125,5 +139,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   tile: { width: '30%', flexGrow: 1, maxWidth: '32%', gap: 2 },
   tileTitle: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  note: { color: colors.textMuted, fontSize: 12, fontStyle: 'italic', marginTop: 2 },
   rank: { position: 'absolute', left: 6, top: 4, color: colors.text, fontWeight: '800', fontSize: 16, textShadowColor: '#000', textShadowRadius: 4 },
 });

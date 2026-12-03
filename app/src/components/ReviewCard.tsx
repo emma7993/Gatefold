@@ -87,6 +87,7 @@ export function ReviewCard({
         </Pressable>
       ) : null}
 
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
       <Pressable
         onPress={onToggleLike}
         disabled={!onToggleLike}
@@ -98,6 +99,16 @@ export function ReviewCard({
         <Ionicons name={liked ? 'heart' : 'heart-outline'} size={18} color={liked ? colors.accent : colors.textMuted} />
         <Text style={[type.small, liked && { color: colors.accent }]}>{review.likes_count}</Text>
       </Pressable>
+      <Pressable
+        testID={`share-review-${review.id}`}
+        onPress={() => router.push({ pathname: '/share-card', params: { kind: 'review', id: review.id } })}
+        style={styles.like}
+        accessibilityRole="button"
+        accessibilityLabel={t('share.action')}
+      >
+        <Ionicons name="share-outline" size={18} color={colors.textMuted} />
+      </Pressable>
+      </View>
     </View>
   );
 }

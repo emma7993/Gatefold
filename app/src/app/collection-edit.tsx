@@ -1,17 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { Cover } from '@/components/Cover';
+import { ReorderList } from '@/components/ReorderList';
 import { Button, Choice, Field, Screen, ToggleRow } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
 
 type Visibility = 'public' | 'unlisted' | 'private';
-type Row = { id: string; album: { title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null } | null };
+type Row = { id: string; note: string | null; album: { title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null } | null };
 type Detail = { id: string; title: string; description: string | null; kind: 'custom' | 'listen_later'; visibility: Visibility; is_ranked: boolean };
 
 const VISIBILITIES: Visibility[] = ['public', 'unlisted', 'private'];
@@ -35,6 +37,9 @@ export default function CollectionEdit() {
   const [ranked, setRanked] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [original, setOriginal] = useState<string[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [openNote, setOpenNote] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +49,7 @@ export default function CollectionEdit() {
         supabase.from('collections').select('id, title, description, kind, visibility, is_ranked').eq('id', id).maybeSingle<Detail>(),
         supabase
           .from('collection_albums')
-          .select('id, album:albums(title, artist_credit, cover_thumb_url, cover_url)')
+          .select('id, note, album:albums(title, artist_credit, cover_thumb_url, cover_url)')
           .eq('collection_id', id)
           .order('position')
           .order('id')
@@ -58,16 +63,9 @@ export default function CollectionEdit() {
       setRanked(data.is_ranked);
       setRows(items ?? []);
       setOriginal((items ?? []).map((r) => r.id));
+      setNotes(Object.fromEntries((items ?? []).map((r) => [r.id, r.note ?? ''])));
     })();
   }, [id]);
-
-  function move(i: number, d: -1 | 1) {
-    const j = i + d;
-    if (j < 0 || j >= rows.length) return;
-    const next = [...rows];
-    [next[i], next[j]] = [next[j], next[i]];
-    setRows(next);
-  }
 
   async function save() {
     if (!c) return;
@@ -85,6 +83,9 @@ export default function CollectionEdit() {
         .eq('id', c.id),
       removed.length ? supabase.from('collection_albums').delete().in('id', removed) : null,
       // Small sequential positions sort before new appends (timestamps), so new records still land at the end.
+      ...rows
+        .filter((r) => (notes[r.id] ?? '').trim() !== (r.note ?? ''))
+        .map((r) => supabase.from('collection_albums').update({ note: notes[r.id].trim() || null }).eq('id', r.id)),
       ...(reordered ? ids.map((rid, i) => supabase.from('collection_albums').update({ position: String(i + 1).padStart(20, '0') }).eq('id', rid)) : []),
     ]);
     setSaving(false);
@@ -113,7 +114,8 @@ export default function CollectionEdit() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: t('collectionEdit.title') }} />
-      <Screen scroll style={{ gap: space.lg, paddingBottom: space.xxl * 2 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['left', 'right']}>
+      <ScrollView scrollEnabled={!dragging} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, padding: space.xl, paddingBottom: space.xxl * 2 }}>
         {c.kind === 'custom' ? (
           <Field testID="ce-title" label={t('collectionEdit.name')} value={title} onChangeText={setTitle} maxLength={100} />
         ) : (
@@ -142,37 +144,66 @@ export default function CollectionEdit() {
         <View style={{ gap: space.sm }}>
           <Text style={type.label}>{t('collectionEdit.albums', { count: rows.length })}</Text>
           {rows.length === 0 ? <Text style={type.small}>{t('collection.empty')}</Text> : null}
-          {rows.map((r, i) => (
-            <View key={r.id} style={styles.row} testID={`ce-row-${i}`}>
-              {ranked ? <Text style={styles.rank}>{i + 1}</Text> : null}
-              <Cover uri={r.album?.cover_thumb_url ?? r.album?.cover_url ?? null} size={44} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{r.album?.title}</Text>
-                <Text style={type.small} numberOfLines={1}>{r.album?.artist_credit}</Text>
+          <ReorderList
+            items={rows}
+            keyOf={(r) => r.id}
+            onReorder={setRows}
+            onDragChange={setDragging}
+            handleLabel={t('collectionEdit.drag')}
+            upLabel={t('collectionEdit.up')}
+            downLabel={t('collectionEdit.down')}
+            renderItem={(r, i, handle, position) => (
+              <View style={styles.rowWrap} testID={`ce-row-${i}`}>
+                <View style={styles.row}>
+                  {handle}
+                  {ranked ? <Text style={styles.rank}>{position + 1}</Text> : null}
+                  <Cover uri={r.album?.cover_thumb_url ?? r.album?.cover_url ?? null} size={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>{r.album?.title}</Text>
+                    <Text style={type.small} numberOfLines={1}>{r.album?.artist_credit}</Text>
+                  </View>
+                  <Pressable testID={`ce-note-${i}`} onPress={() => setOpenNote(openNote === r.id ? null : r.id)} style={styles.icon} accessibilityLabel={t('collectionEdit.note')} hitSlop={4}>
+                    <Ionicons name={notes[r.id] ? 'chatbox-ellipses' : 'chatbox-outline'} size={19} color={notes[r.id] ? colors.accent : colors.textMuted} />
+                  </Pressable>
+                  <Pressable testID={`ce-remove-${i}`} onPress={() => setRows(rows.filter((x) => x.id !== r.id))} style={styles.icon} accessibilityLabel={t('collectionEdit.remove')} hitSlop={4}>
+                    <Ionicons name="close-circle-outline" size={20} color={colors.danger} />
+                  </Pressable>
+                </View>
+                {openNote === r.id ? (
+                  <TextInput
+                    testID={`ce-note-input-${i}`}
+                    value={notes[r.id] ?? ''}
+                    onChangeText={(v) => setNotes({ ...notes, [r.id]: v })}
+                    placeholder={t('collectionEdit.notePlaceholder')}
+                    placeholderTextColor={colors.textFaint}
+                    selectionColor={colors.accent}
+                    multiline
+                    maxLength={1000}
+                    autoFocus
+                    style={styles.noteInput}
+                  />
+                ) : notes[r.id] ? (
+                  <Text style={styles.notePreview} numberOfLines={2}>{notes[r.id]}</Text>
+                ) : null}
               </View>
-              <Pressable onPress={() => move(i, -1)} disabled={i === 0} style={styles.icon} accessibilityLabel={t('collectionEdit.up')} hitSlop={4}>
-                <Ionicons name="chevron-up" size={20} color={i === 0 ? colors.textFaint : colors.text} />
-              </Pressable>
-              <Pressable onPress={() => move(i, 1)} disabled={i === rows.length - 1} style={styles.icon} accessibilityLabel={t('collectionEdit.down')} hitSlop={4}>
-                <Ionicons name="chevron-down" size={20} color={i === rows.length - 1 ? colors.textFaint : colors.text} />
-              </Pressable>
-              <Pressable testID={`ce-remove-${i}`} onPress={() => setRows(rows.filter((x) => x.id !== r.id))} style={styles.icon} accessibilityLabel={t('collectionEdit.remove')} hitSlop={4}>
-                <Ionicons name="close-circle-outline" size={20} color={colors.danger} />
-              </Pressable>
-            </View>
-          ))}
+            )}
+          />
         </View>
 
         {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
         <Button testID="ce-save" label={t('collectionEdit.save')} onPress={save} loading={saving} />
         {c.kind === 'custom' ? <Button testID="ce-delete" variant="danger" label={t('collectionEdit.deleteCollection')} onPress={remove} /> : null}
-      </Screen>
+      </ScrollView>
+      </SafeAreaView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 6, paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: colors.surface },
+  rowWrap: { borderRadius: radius.md, backgroundColor: colors.surface, paddingVertical: 6, paddingRight: space.sm, gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  noteInput: { marginLeft: 40, marginBottom: 4, minHeight: 60, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, color: colors.text, padding: space.sm, fontSize: 14, textAlignVertical: 'top' },
+  notePreview: { marginLeft: 40, marginBottom: 4, color: colors.textMuted, fontSize: 13, fontStyle: 'italic' },
   rowTitle: { color: colors.text, fontWeight: '600', fontSize: 14 },
   rank: { color: colors.textMuted, fontWeight: '800', width: 20, textAlign: 'center' },
   icon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

@@ -14,6 +14,7 @@ import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
 import { Spread } from '@/components/Spread';
 import { Button, EmptyState } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
+import { publicUrl } from '@/lib/shareCard';
 import { supabase } from '@/lib/supabase';
 import type { Album, FollowState, Profile } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
@@ -171,17 +172,24 @@ export function ProfileView({ username }: { username: string }) {
   if (!profile) return <ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} />;
 
   const canSeeContent = follow === 'self' || follow === 'following' || !profile.is_private;
-  const shareUrl = `https://gatefold.app/u/${profile.username}`;
+  const shareUrl = publicUrl(`/u/${profile.username}`);
 
   const top4 = (
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={type.label}>{t('profile.top4')}</Text>
-        {follow === 'self' ? (
-          <Pressable onPress={() => router.push('/top4')} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('top4.edit')}>
-            <Ionicons name="create-outline" size={16} color={colors.accent} />
-          </Pressable>
-        ) : null}
+        <View style={{ flexDirection: 'row', gap: space.lg }}>
+          {favorites.length ? (
+            <Pressable testID="share-top4" onPress={() => router.push({ pathname: '/share-card', params: { kind: 'top4', id: profile.username } })} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('share.action')}>
+              <Ionicons name="share-outline" size={16} color={colors.accent} />
+            </Pressable>
+          ) : null}
+          {follow === 'self' ? (
+            <Pressable onPress={() => router.push('/top4')} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('top4.edit')}>
+              <Ionicons name="create-outline" size={16} color={colors.accent} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       <View style={styles.top4}>
         {[1, 2, 3, 4].map((pos) => {

@@ -91,6 +91,7 @@ function RootStack() {
         <Stack.Screen name="add-to-collection" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="scan" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="collection-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
+        <Stack.Screen name="share-card" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="feedback" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="taste-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
       </Stack.Protected>

@@ -2,9 +2,10 @@
 
 Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que sigue, en orden aproximado.
 
-## Fase 4 · Colecciones (siguiente)
-- Reordenar discos arrastrando, editar nombre y descripción, visibilidad (pública / solo con enlace / privada), colecciones rankeadas.
-- Tarjetas para compartir en redes (colección, Top 4, reseña) como imagen.
+## Fase 4 · Colecciones ✅ (3 dic 2026)
+- Hecho: editar nombre, descripción, visibilidad (pública / solo con enlace / privada), rankeadas, reordenar arrastrando, notas por disco, quitar discos, eliminar colección.
+- Hecho: tarjetas para compartir (colección, Top 4, reseña) como imagen 4:5, desde la web.
+- Pendiente: tarjetas desde la app nativa (react-native-view-shot) y vista previa del enlace en redes (Open Graph, fase 6).
 
 ## Fase 5 · Social
 - Feed de actividad de quienes sigues, me gusta y comentarios, notificaciones push.

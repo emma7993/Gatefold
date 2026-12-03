@@ -1,0 +1,270 @@
+// Share cards (web): draws a 1080×1350 image (Instagram 4:5) on a <canvas>
+// for a collection, a Top 4 or a review. Covers go through the cover-image
+// Edge Function so the canvas is not tainted by cross-origin images.
+import { colors } from '@/theme';
+
+export const CARD_W = 1080;
+export const CARD_H = 1350;
+const PAD = 72;
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+export type CardCover = { url: string | null; title?: string; artist?: string };
+
+export type CardSpec =
+  | { kind: 'collection'; kicker: string; title: string; subtitle: string; covers: CardCover[]; ranked: boolean; footer: string }
+  | { kind: 'top4'; kicker: string; title: string; subtitle: string; covers: CardCover[]; footer: string }
+  | { kind: 'review'; kicker: string; title: string; subtitle: string; cover: CardCover; rating: number | null; body: string; footer: string };
+
+export function proxied(url: string | null) {
+  if (!url) return null;
+  const base = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  return base ? `${base}/functions/v1/cover-image?u=${encodeURIComponent(url)}` : url;
+}
+
+function loadImage(src: string | null): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 8000);
+    img.onload = () => (clearTimeout(timer), resolve(img));
+    img.onerror = () => (clearTimeout(timer), resolve(null));
+    img.src = src;
+  });
+}
+
+/** Splits text into at most `max` lines that fit `width`; the last one gets "…". */
+export function wrapLines(measure: (s: string) => number, text: string, width: number, max: number): string[] {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (let i = 0; i < words.length; i++) {
+    const next = line ? `${line} ${words[i]}` : words[i];
+    if (measure(next) <= width || !line) {
+      line = next;
+      continue;
+    }
+    lines.push(line);
+    line = words[i];
+    if (lines.length === max) {
+      line = '';
+      // Text left over: ellipsize the last line.
+      let last = lines[max - 1];
+      while (last && measure(`${last}…`) > width) last = last.slice(0, -1).trimEnd();
+      lines[max - 1] = `${last}…`;
+      return lines;
+    }
+  }
+  if (line) lines.push(line);
+  // A single word wider than the line is cut.
+  return lines.map((l) => {
+    if (measure(l) <= width) return l;
+    let s = l;
+    while (s && measure(`${s}…`) > width) s = s.slice(0, -1);
+    return `${s}…`;
+  });
+}
+
+/** "★★★½" for a 1–10 rating. */
+export function starText(value: number | null) {
+  if (!value) return '';
+  return '★'.repeat(Math.floor(value / 2)) + (value % 2 ? '½' : '');
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, s: number) {
+  ctx.save();
+  roundRect(ctx, x, y, s, s, Math.max(6, s * 0.02));
+  ctx.clip();
+  if (img) {
+    ctx.drawImage(img, x, y, s, s);
+  } else {
+    // Placeholder: a record.
+    ctx.fillStyle = colors.surfaceAlt;
+    ctx.fillRect(x, y, s, s);
+    ctx.fillStyle = colors.vinyl;
+    ctx.beginPath();
+    ctx.arc(x + s / 2, y + s / 2, s * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = colors.accent;
+    ctx.beginPath();
+    ctx.arc(x + s / 2, y + s / 2, s * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, x + 1, y + 1, s - 2, s - 2, Math.max(6, s * 0.02));
+  ctx.stroke();
+}
+
+function badge(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, size: number) {
+  const r = size * 0.11;
+  ctx.fillStyle = colors.accent;
+  ctx.beginPath();
+  ctx.arc(x + r + 12, y + r + 12, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = colors.accentText;
+  ctx.font = `800 ${Math.round(r * 1.1)}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(n), x + r + 12, y + r + 13);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
+/** Gatefold mark: a sleeve opening on a record. */
+function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.fillStyle = colors.vinyl;
+  ctx.beginPath();
+  ctx.arc(x + s * 0.62, y + s / 2, s / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = colors.accent;
+  ctx.beginPath();
+  ctx.arc(x + s * 0.62, y + s / 2, s * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = colors.accent;
+  roundRect(ctx, x, y, s * 0.62, s, 6);
+  ctx.fill();
+}
+
+export async function renderCard(spec: CardSpec): Promise<HTMLCanvasElement> {
+  const canvas = document.createElement('canvas');
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  const ctx = canvas.getContext('2d')!;
+  await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
+
+  const covers = spec.kind === 'review' ? [spec.cover] : spec.covers;
+  const images = await Promise.all(covers.map((c) => loadImage(proxied(c.url))));
+
+  // Background with a warm glow from the first cover's corner.
+  ctx.fillStyle = colors.bg;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  const glow = ctx.createRadialGradient(CARD_W, 0, 0, CARD_W, 0, CARD_W * 0.9);
+  glow.addColorStop(0, 'rgba(255,90,54,0.22)');
+  glow.addColorStop(1, 'rgba(255,90,54,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+  const inner = CARD_W - PAD * 2;
+  const measureAt = (font: string) => (s: string) => ((ctx.font = font), ctx.measureText(s).width);
+
+  // Header.
+  let y = PAD + 30;
+  ctx.fillStyle = colors.accent;
+  ctx.font = `800 30px ${FONT}`;
+  ctx.fillText(spec.kicker.toUpperCase(), PAD, y);
+  y += 24;
+  const titleFont = `800 ${spec.kind === 'review' ? 64 : 76}px ${FONT}`;
+  const titleLines = wrapLines(measureAt(titleFont), spec.title, inner, 2);
+  ctx.font = titleFont;
+  ctx.fillStyle = colors.text;
+  for (const l of titleLines) {
+    y += spec.kind === 'review' ? 72 : 84;
+    ctx.fillText(l, PAD, y);
+  }
+  y += 52;
+  ctx.font = `500 34px ${FONT}`;
+  ctx.fillStyle = colors.textMuted;
+  ctx.fillText(wrapLines(measureAt(ctx.font), spec.subtitle, inner, 1)[0] ?? '', PAD, y);
+  y += 48;
+
+  const footerTop = CARD_H - PAD - 64;
+  const area = footerTop - 40 - y;
+
+  if (spec.kind === 'review') {
+    const s = Math.min(460, area - 330);
+    drawCover(ctx, images[0], PAD, y, s);
+    let ty = y + s + 70;
+    if (spec.rating) {
+      ctx.font = `700 56px ${FONT}`;
+      ctx.fillStyle = colors.star;
+      ctx.fillText(starText(spec.rating), PAD, ty);
+      ty += 30;
+    }
+    const bodyFont = `400 38px ${FONT}`;
+    const maxLines = Math.max(2, Math.floor((footerTop - 40 - ty) / 54));
+    const lines = wrapLines(measureAt(bodyFont), `“${spec.body}”`, inner, maxLines);
+    ctx.font = bodyFont;
+    ctx.fillStyle = colors.text;
+    for (const l of lines) {
+      ty += 54;
+      ctx.fillText(l, PAD, ty);
+    }
+  } else {
+    const n = Math.max(1, images.length);
+    const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
+    const rows = Math.ceil(Math.min(n, cols * cols) / cols);
+    const gap = 18;
+    const s = Math.min((inner - gap * (cols - 1)) / cols, (area - gap * (rows - 1)) / rows);
+    const gridW = s * cols + gap * (cols - 1);
+    const x0 = PAD + (inner - gridW) / 2;
+    images.slice(0, cols * cols).forEach((img, i) => {
+      const cx = x0 + (i % cols) * (s + gap);
+      const cy = y + Math.floor(i / cols) * (s + gap);
+      drawCover(ctx, img, cx, cy, s);
+      if (spec.kind === 'top4' || (spec.kind === 'collection' && spec.ranked)) badge(ctx, i + 1, cx, cy, s);
+    });
+  }
+
+  // Footer.
+  logo(ctx, PAD, footerTop + 6, 52);
+  ctx.font = `800 40px ${FONT}`;
+  ctx.fillStyle = colors.text;
+  ctx.fillText('Gatefold', PAD + 70, footerTop + 46);
+  ctx.font = `500 28px ${FONT}`;
+  ctx.fillStyle = colors.textMuted;
+  ctx.textAlign = 'right';
+  ctx.fillText(spec.footer, CARD_W - PAD, footerTop + 44);
+  ctx.textAlign = 'left';
+  return canvas;
+}
+
+export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
+}
+
+/** Native share sheet with the image when the browser allows it; otherwise download. */
+export async function shareOrDownload(blob: Blob, filename: string, text: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = new File([blob], filename, { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
+  if (nav.share && nav.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], text });
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'cancelled';
+    }
+  }
+  downloadBlob(blob, filename);
+  return 'downloaded';
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/** Public address of a page (the current site on web). */
+export function publicUrl(path: string) {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
+      ? window.location.origin
+      : process.env.EXPO_PUBLIC_SITE_URL || 'https://gatefold.emma-7993.workers.dev';
+  return `${origin}${path}`;
+}
