@@ -65,10 +65,6 @@ export default function Home() {
       <View style={styles.header}>
         <Gatefold size={22} />
         <Text style={[type.title, { fontSize: 26, flex: 1 }]}>Gatefold</Text>
-        <Pressable testID="open-feedback" onPress={() => router.push('/feedback')} style={styles.betaPill} accessibilityRole="button" accessibilityLabel={t('feedback.title')}>
-          <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.accentText} />
-          <Text style={styles.betaText}>{t('feedback.beta')}</Text>
-        </Pressable>
       </View>
 
       {feed && !feed.has_taste ? (
@@ -144,8 +140,6 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg },
-  betaPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: space.md, minHeight: 32 },
-  betaText: { color: colors.accentText, fontWeight: '700', fontSize: 12 },
   cta: {
     flexDirection: 'row',
     alignItems: 'center',

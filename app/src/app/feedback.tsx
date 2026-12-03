@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { areaFor } from '@/components/FeedbackFab';
 import { Button, Field, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -17,7 +18,8 @@ const AREAS = ['home', 'search', 'album', 'add', 'shelf', 'profile', 'other'] as
 export default function Feedback() {
   const { t } = useTranslation();
   const { session } = useAuth();
-  const [area, setArea] = useState<(typeof AREAS)[number] | null>(null);
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const [area, setArea] = useState<(typeof AREAS)[number] | null>(from ? areaFor(from) : null);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -30,6 +32,7 @@ export default function Feedback() {
     const { error: e } = await supabase.from('beta_feedback').insert({
       user_id: session.user.id,
       area,
+      screen: from ? String(from).slice(0, 300) : null,
       message: message.trim(),
       app_version: Constants.expoConfig?.version ?? null,
       platform: Platform.OS,

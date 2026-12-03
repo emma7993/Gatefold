@@ -5,6 +5,7 @@ import { StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { FeedbackFab } from '@/components/FeedbackFab';
 import { badgeInset } from '@/lib/webInsets';
 import { colors } from '@/theme';
 
@@ -19,7 +20,9 @@ function icon(name: IconName, focusedName: IconName) {
 export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const tabBarHeight = 68 + insets.bottom + badgeInset;
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -28,7 +31,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.bg,
           borderTopColor: colors.border,
-          height: 68 + insets.bottom + badgeInset,
+          height: tabBarHeight,
           paddingTop: 4,
           paddingBottom: Math.max(insets.bottom, 8) + badgeInset,
         },
@@ -59,6 +62,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="(shelf)" options={{ title: t('tabs.shelf'), tabBarIcon: icon('albums-outline', 'albums') }} />
       <Tabs.Screen name="(profile)" options={{ title: t('tabs.profile'), tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
     </Tabs>
+    <FeedbackFab bottom={tabBarHeight + 12} />
+    </View>
   );
 }
 

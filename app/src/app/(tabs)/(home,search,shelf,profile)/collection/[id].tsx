@@ -1,16 +1,19 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { Cover } from '@/components/Cover';
 import { EmptyState, Screen } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
-import { colors, space, type } from '@/theme';
+import { colors, radius, space, type } from '@/theme';
 
 type Item = { id: string; note: string | null; album: { id: string; title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null; release_date: string | null } | null };
 type CollectionDetail = {
   id: string;
+  owner_id: string;
   title: string;
   description: string | null;
   kind: 'custom' | 'listen_later';
@@ -23,6 +26,7 @@ type CollectionDetail = {
 export default function CollectionScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { session } = useAuth();
   const [c, setC] = useState<CollectionDetail | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [missing, setMissing] = useState(false);
@@ -31,7 +35,7 @@ export default function CollectionScreen() {
     const [{ data }, { data: rows }] = await Promise.all([
       supabase
         .from('collections')
-        .select('id, title, description, kind, visibility, is_ranked, items_count, owner:profiles!collections_owner_id_fkey(username)')
+        .select('id, owner_id, title, description, kind, visibility, is_ranked, items_count, owner:profiles!collections_owner_id_fkey(username)')
         .eq('id', id)
         .maybeSingle<CollectionDetail>(),
       supabase
@@ -62,7 +66,21 @@ export default function CollectionScreen() {
     <Screen scroll style={{ gap: space.lg, paddingBottom: space.xxl * 2 }}>
       <Stack.Screen options={{ title: '' }} />
       <View style={{ gap: 4 }}>
-        <Text style={[type.display, { fontSize: 28 }]}>{c.title}</Text>
+        <View style={styles.titleRow}>
+          <Text style={[type.display, { fontSize: 28, flex: 1 }]}>{c.kind === 'listen_later' ? t('add.listenLater') : c.title}</Text>
+          {session?.user.id === c.owner_id ? (
+            <Pressable
+              testID="edit-collection"
+              onPress={() => router.push({ pathname: '/collection-edit', params: { id: c.id } })}
+              style={styles.editBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t('collectionEdit.title')}
+            >
+              <Ionicons name="create-outline" size={16} color={colors.text} />
+              <Text style={styles.editText}>{t('collectionEdit.edit')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <Text style={type.small}>
           {[c.owner?.username ? t('collection.by', { username: c.owner.username }) : null, t('collection.items', { count: c.items_count }), c.visibility !== 'public' ? t(`collection.visibility.${c.visibility}`) : null]
             .filter(Boolean)
@@ -101,6 +119,9 @@ export default function CollectionScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, marginTop: 4 },
+  editText: { color: colors.text, fontWeight: '600', fontSize: 13 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   tile: { width: '30%', flexGrow: 1, maxWidth: '32%', gap: 2 },
   tileTitle: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
