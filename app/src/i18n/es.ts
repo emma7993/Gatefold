@@ -1,5 +1,6 @@
 const es = {
   common: {
+    done: 'Listo',
     continue: 'Continuar',
     save: 'Guardar',
     cancel: 'Cancelar',
@@ -8,6 +9,8 @@ const es = {
     soon: 'Muy pronto',
   },
   auth: {
+    legalPrefix: 'Al continuar aceptas los',
+    legalAnd: 'y el',
     tagline: 'Abre el disco completo. Califícalo, colecciónalo y compártelo.',
     withApple: 'Continuar con Apple',
     withGoogle: 'Continuar con Google',
@@ -251,6 +254,38 @@ const es = {
   follows: {
     noFollowers: 'Aún no tiene seguidores.',
     noFollowing: 'Aún no sigue a nadie.',
+  },
+  legal: {
+    privacy: 'Aviso de privacidad',
+    terms: 'Términos',
+  },
+  crash: {
+    title: 'Algo se rayó',
+    body: 'Esta pantalla tuvo un error. Puedes intentar de nuevo o mandarnos el reporte para arreglarlo.',
+    report: 'Enviar reporte del error',
+    sent: '¡Gracias! Ya nos llegó el reporte.',
+    failed: 'No pudimos enviarlo. Usa el botón «Comentarios» para contarnos qué pasó.',
+    retry: 'Intentar de nuevo',
+    home: 'Ir al inicio',
+  },
+  report: {
+    more: 'Más opciones',
+    title: { profile: 'Reportar perfil', review: 'Reportar reseña', comment: 'Reportar comentario', collection: 'Reportar colección' },
+    hint: 'Cuéntanos qué pasa. Nadie más sabrá que lo reportaste.',
+    reasons: { spam: 'Spam o publicidad', harassment: 'Acoso u ofensas', inappropriate: 'Contenido inapropiado', impersonation: 'Se hace pasar por alguien', other: 'Otra cosa' },
+    details: 'Detalles (opcional)',
+    send: 'Enviar reporte',
+    thanks: 'Gracias por avisarnos',
+    thanksBody: 'Lo revisaremos pronto. Si no quieres ver a esta persona, también puedes bloquearla.',
+  },
+  block: {
+    block: 'Bloquear a @{{username}}',
+    confirm: '¿Bloquear a @{{username}}?',
+    explain: 'No podrá ver tu perfil ni tu actividad, y tú no verás la suya. Se cancelan los seguimientos entre ustedes. No le avisamos.',
+    yes: 'Bloquear',
+    listTitle: 'Cuentas bloqueadas',
+    none: 'No has bloqueado a nadie.',
+    unblock: 'Desbloquear',
   },
   share: {
     title: 'Compartir',

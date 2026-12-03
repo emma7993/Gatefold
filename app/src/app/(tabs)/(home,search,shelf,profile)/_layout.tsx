@@ -2,6 +2,9 @@ import { Stack } from 'expo-router';
 
 import { colors } from '@/theme';
 
+// A crashed screen shows a friendly page (retry / report) instead of going blank.
+export { ErrorScreen as ErrorBoundary } from '@/components/ErrorScreen';
+
 // One stack per tab (home, search, shelf, profile) sharing the same screens,
 // so albums, artists, collections and profiles open *inside* the tab and the
 // bottom bar is always there.

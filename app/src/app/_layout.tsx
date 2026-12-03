@@ -13,6 +13,9 @@ import { Gatefold } from '@/components/Gatefold';
 import { Button } from '@/components/ui';
 import { colors, space, type } from '@/theme';
 
+// A crashed screen shows a friendly page (retry / report) instead of going blank.
+export { ErrorScreen as ErrorBoundary } from '@/components/ErrorScreen';
+
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const navTheme = {
@@ -95,6 +98,9 @@ function RootStack() {
         <Stack.Screen name="feedback" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="taste-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
       </Stack.Protected>
+
+      {/* Public in every state (welcome screen links here). */}
+      <Stack.Screen name="legal/[doc]" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
     </Stack>
   );
 }

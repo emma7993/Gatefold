@@ -10,9 +10,11 @@ import { Avatar } from '@/components/Avatar';
 import { CollectionCard, type CollectionRow } from '@/components/CollectionCard';
 import { Cover } from '@/components/Cover';
 import { DiaryList, type DiaryRow } from '@/components/DiaryList';
+import { ActionSheet, ReportSheet } from '@/components/ReportSheet';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
 import { Spread } from '@/components/Spread';
 import { Button, EmptyState } from '@/components/ui';
+import { confirmAction } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
 import { publicUrl } from '@/lib/shareCard';
 import { supabase } from '@/lib/supabase';
@@ -33,6 +35,8 @@ export function ProfileView({ username }: { username: string }) {
   const [follow, setFollow] = useState<FollowState>('none');
   const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [tab, setTab] = useState<Tab>('diary');
   const [diary, setDiary] = useState<DiaryRow[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
@@ -287,7 +291,39 @@ export function ProfileView({ username }: { username: string }) {
         >
           <Ionicons name="share-outline" size={20} color={colors.text} />
         </Pressable>
+        {follow !== 'self' && me ? (
+          <Pressable testID="profile-more" accessibilityRole="button" accessibilityLabel={t('report.more')} onPress={() => setMenu(true)} style={styles.shareButton}>
+            <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
       </View>
+      <ActionSheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        actions={[
+          { label: t('report.title.profile'), icon: 'flag-outline', onPress: () => setReporting(true), testID: 'action-report' },
+          {
+            label: t('block.block', { username: profile.username }),
+            icon: 'ban-outline',
+            danger: true,
+            testID: 'action-block',
+            onPress: () =>
+              confirmAction(
+                t('block.confirm', { username: profile.username }),
+                async () => {
+                  const { error } = await supabase.from('blocks').insert({ blocker_id: me, blocked_id: profile.id });
+                  if (error && error.code !== '23505') return Alert.alert(friendlyError(error));
+                  if (router.canGoBack()) router.back();
+                  else router.replace('/');
+                },
+                t('block.yes'),
+                t('common.cancel'),
+                t('block.explain'),
+              ),
+          },
+        ]}
+      />
+      <ReportSheet target={reporting ? { type: 'profile', id: profile.id } : null} onClose={() => setReporting(false)} />
 
       {canSeeContent ? (
         <View>

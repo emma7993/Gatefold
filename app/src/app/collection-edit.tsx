@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { Cover } from '@/components/Cover';
 import { ReorderList } from '@/components/ReorderList';
 import { Button, Choice, Field, Screen, ToggleRow } from '@/components/ui';
+import { confirmAction } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -17,14 +18,6 @@ type Row = { id: string; note: string | null; album: { title: string; artist_cre
 type Detail = { id: string; title: string; description: string | null; kind: 'custom' | 'listen_later'; visibility: Visibility; is_ranked: boolean };
 
 const VISIBILITIES: Visibility[] = ['public', 'unlisted', 'private'];
-
-function confirm(message: string, onYes: () => void, yes: string, no: string) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(message)) onYes();
-  } else {
-    Alert.alert(message, undefined, [{ text: no, style: 'cancel' }, { text: yes, style: 'destructive', onPress: onYes }]);
-  }
-}
 
 // Edit a collection: name, description, visibility, ranked, order and albums; or delete it.
 export default function CollectionEdit() {
@@ -96,7 +89,7 @@ export default function CollectionEdit() {
 
   function remove() {
     if (!c) return;
-    confirm(
+    confirmAction(
       t('collectionEdit.deleteConfirm', { title: c.title }),
       async () => {
         const { error: e } = await supabase.from('collections').delete().eq('id', c.id);

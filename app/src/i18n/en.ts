@@ -1,8 +1,10 @@
 import type { Strings } from './es';
 
 const en: Strings = {
-  common: { continue: 'Continue', save: 'Save', cancel: 'Cancel', back: 'Back', loading: 'Loading…', soon: 'Coming soon' },
+  common: { done: 'Done', continue: 'Continue', save: 'Save', cancel: 'Cancel', back: 'Back', loading: 'Loading…', soon: 'Coming soon' },
   auth: {
+    legalPrefix: 'By continuing you accept the',
+    legalAnd: 'and the',
     tagline: 'Open the whole record. Rate it, collect it, share it.',
     withApple: 'Continue with Apple',
     withGoogle: 'Continue with Google',
@@ -246,6 +248,38 @@ const en: Strings = {
   follows: {
     noFollowers: 'No followers yet.',
     noFollowing: 'Not following anyone yet.',
+  },
+  legal: {
+    privacy: 'Privacy notice',
+    terms: 'Terms',
+  },
+  crash: {
+    title: 'This record skipped',
+    body: 'This screen hit an error. Try again or send us the report so we can fix it.',
+    report: 'Send error report',
+    sent: 'Thanks! We got the report.',
+    failed: "We couldn't send it. Use the Feedback button to tell us what happened.",
+    retry: 'Try again',
+    home: 'Go home',
+  },
+  report: {
+    more: 'More options',
+    title: { profile: 'Report profile', review: 'Report review', comment: 'Report comment', collection: 'Report collection' },
+    hint: "Tell us what's wrong. Nobody else will know you reported it.",
+    reasons: { spam: 'Spam or ads', harassment: 'Harassment or insults', inappropriate: 'Inappropriate content', impersonation: 'Pretending to be someone', other: 'Something else' },
+    details: 'Details (optional)',
+    send: 'Send report',
+    thanks: 'Thanks for letting us know',
+    thanksBody: "We'll review it soon. If you don't want to see this person, you can also block them.",
+  },
+  block: {
+    block: 'Block @{{username}}',
+    confirm: 'Block @{{username}}?',
+    explain: "They won't see your profile or activity, and you won't see theirs. Follows between you are removed. We don't tell them.",
+    yes: 'Block',
+    listTitle: 'Blocked accounts',
+    none: "You haven't blocked anyone.",
+    unblock: 'Unblock',
   },
   share: {
     title: 'Share',

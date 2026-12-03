@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Avatar } from '@/components/Avatar';
+import { ReportSheet, type ReportTarget } from '@/components/ReportSheet';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
 import { EmptyState, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -29,6 +30,7 @@ export default function ReviewScreen() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<{ type: ReportTarget; id: string } | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: r }, { data: cs }, { data: like }] = await Promise.all([
@@ -106,7 +108,14 @@ export default function ReviewScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: '' }} />
       <Screen scroll style={{ gap: space.md, paddingBottom: space.xxl * 3 }}>
+        <ReportSheet target={reporting} onClose={() => setReporting(null)} />
         <ReviewCard review={{ ...review, body: review.body }} liked={liked} onToggleLike={me ? like : undefined} showAlbum full />
+        {me && review.user_id !== me ? (
+          <Pressable testID="report-review" onPress={() => setReporting({ type: 'review', id: review.id })} style={styles.reportLink} accessibilityRole="button">
+            <Ionicons name="flag-outline" size={14} color={colors.textFaint} />
+            <Text style={[type.small, { color: colors.textFaint }]}>{t('report.title.review')}</Text>
+          </Pressable>
+        ) : null}
 
         <Text style={type.label}>{t('reviews.comments', { count: comments.length })}</Text>
         {comments.length === 0 ? <Text style={type.small}>{t('reviews.noComments')}</Text> : null}
@@ -124,6 +133,11 @@ export default function ReviewScreen() {
             {me && (c.user_id === me || review.user_id === me) ? (
               <Pressable onPress={() => remove(c)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('reviews.deleteComment')}>
                 <Ionicons name="trash-outline" size={16} color={colors.textFaint} />
+              </Pressable>
+            ) : null}
+            {me && c.user_id !== me ? (
+              <Pressable testID={`report-comment-${c.id}`} onPress={() => setReporting({ type: 'comment', id: c.id })} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('report.title.comment')}>
+                <Ionicons name="flag-outline" size={15} color={colors.textFaint} />
               </Pressable>
             ) : null}
           </View>
@@ -161,6 +175,7 @@ export default function ReviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  reportLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: -space.sm },
   comment: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm },
   meta: { color: colors.textMuted, fontSize: 13 },
   name: { color: colors.text, fontWeight: '700' },

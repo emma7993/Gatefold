@@ -11,12 +11,15 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: Inicio «Para ti / Siguiendo» (feed de quienes sigues: calificaciones, reseñas, físicos, colecciones, a quién siguen), sugerencias de gente para seguir.
 - Hecho: notificaciones con campana y contador; aceptar o rechazar solicitudes de seguimiento.
 - Hecho: me gusta y comentarios en reseñas (página de reseña), me gusta en colecciones, listas de seguidores y seguidos.
-- Pendiente: notificaciones push (con la app nativa), menciones @, bloquear y reportar desde la interfaz.
+- Hecho: bloquear y reportar (perfiles, reseñas, comentarios, colecciones), cuentas bloqueadas en Ajustes, bandeja `reports_inbox` para el equipo.
+- Pendiente: notificaciones push (con la app nativa), menciones @.
 
 ## Fase 6 · Web pública y lanzamiento
 - Web de solo lectura para perfiles, colecciones y reseñas compartidas; enlaces universales.
 - Hosting sin letrero ni límite de créditos (Cloudflare Pages, Vercel o similar).
-- Aviso de privacidad y Términos (LFPDPPP), pantalla de consentimiento de Google publicada, SMTP propio para correos.
+- Hecho: borrador de Aviso de privacidad y Términos en la app (/legal/privacy, /legal/terms); faltan datos del responsable y revisión legal.
+- Hecho: pantalla de error con «Enviar reporte del error».
+- Pendiente: dominio propio + SMTP (Resend), pantalla de consentimiento de Google publicada.
 
 ## Recomendaciones · etapa 2 (cuando haya más usuarios)
 - **«A quienes les gustó esto, también les gustó…»**: filtrado colaborativo con calificaciones y colecciones de la comunidad (funciona bien desde unos cientos de usuarios activos; sembrar curadores en la beta).

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { linkGoogle } from '@/auth/signIn';
+import { BlockedList } from '@/components/BlockedList';
 import { Button, Choice, Field, Screen, Section, ToggleRow } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -107,6 +108,7 @@ export default function Settings() {
       <Section title={t('settings.privacySection')}>
         <ToggleRow label={t('settings.privateAccount')} hint={t('settings.privateAccountHint')} value={isPrivate} onValueChange={setIsPrivate} />
         <ToggleRow label={t('settings.shelfPublic')} hint={t('settings.shelfPublicHint')} value={shelfPublic} onValueChange={setShelfPublic} />
+        <BlockedList />
       </Section>
 
       <Section title={t('settings.platform')}>
@@ -135,6 +137,10 @@ export default function Settings() {
         <Button testID="sign-out" variant="secondary" label={t('settings.signOut')} onPress={confirmSignOut} />
         <Button variant="danger" label={t('settings.deleteAccount')} onPress={confirmDelete} />
       </Section>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.lg }}>
+        <Text style={[type.small, { color: colors.accent }]} onPress={() => router.push('/legal/privacy')} accessibilityRole="link">{t('legal.privacy')}</Text>
+        <Text style={[type.small, { color: colors.accent }]} onPress={() => router.push('/legal/terms')} accessibilityRole="link">{t('legal.terms')}</Text>
+      </View>
       <Text style={[type.small, { color: colors.textFaint, textAlign: 'center' }]}>@{profile.username} · Gatefold 0.1.0</Text>
     </Screen>
   );

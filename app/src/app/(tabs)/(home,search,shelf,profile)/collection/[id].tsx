@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Cover } from '@/components/Cover';
+import { ReportSheet } from '@/components/ReportSheet';
 import { EmptyState, Screen } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -32,6 +33,7 @@ export default function CollectionScreen() {
   const [items, setItems] = useState<Item[]>([]);
   const [missing, setMissing] = useState(false);
   const [liked, setLiked] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data }, { data: rows }] = await Promise.all([
@@ -86,6 +88,7 @@ export default function CollectionScreen() {
   return (
     <Screen scroll style={{ gap: space.lg, paddingBottom: space.xxl * 2 }}>
       <Stack.Screen options={{ title: '' }} />
+      <ReportSheet target={reporting ? { type: 'collection', id: c.id } : null} onClose={() => setReporting(false)} />
       <View style={{ gap: 4 }}>
         <View style={styles.titleRow}>
           <Text style={[type.display, { fontSize: 28, flex: 1 }]}>{c.kind === 'listen_later' ? t('add.listenLater') : c.title}</Text>
@@ -104,6 +107,11 @@ export default function CollectionScreen() {
           >
             <Ionicons name="share-outline" size={16} color={colors.text} />
           </Pressable>
+          {session?.user.id && session.user.id !== c.owner_id ? (
+            <Pressable testID="report-collection" onPress={() => setReporting(true)} style={styles.editBtn} accessibilityRole="button" accessibilityLabel={t('report.title.collection')}>
+              <Ionicons name="flag-outline" size={16} color={colors.text} />
+            </Pressable>
+          ) : null}
           {session?.user.id === c.owner_id ? (
             <Pressable
               testID="edit-collection"

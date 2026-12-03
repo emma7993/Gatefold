@@ -94,7 +94,17 @@ export default function Welcome() {
           <Button testID="continue-guest" variant="ghost" label={t('auth.guest')} loading={busy === 'guest'} onPress={onGuest} />
         ) : null}
 
-        <Text style={[type.small, styles.legal]}>{t('auth.legal')}</Text>
+        <Text style={[type.small, styles.legal]}>
+          {t('auth.legalPrefix')}{' '}
+          <Text style={styles.link} onPress={() => router.push('/legal/terms')} accessibilityRole="link">
+            {t('legal.terms')}
+          </Text>{' '}
+          {t('auth.legalAnd')}{' '}
+          <Text style={styles.link} onPress={() => router.push('/legal/privacy')} accessibilityRole="link">
+            {t('legal.privacy')}
+          </Text>
+          .
+        </Text>
       </View>
     </Screen>
   );
@@ -108,5 +118,6 @@ const styles = StyleSheet.create({
   actions: { gap: space.md, paddingBottom: space.lg, width: '100%', maxWidth: 420, alignSelf: 'center' },
   appleButton: { height: 52, width: '100%' },
   legal: { textAlign: 'center', marginTop: space.xs },
+  link: { color: colors.accent, textDecorationLine: 'underline' },
   warning: { color: colors.star, textAlign: 'center', fontSize: 13 },
 });
