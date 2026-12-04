@@ -3,7 +3,7 @@
 export const LEGAL = {
   responsable: '[NOMBRE COMPLETO DEL RESPONSABLE]',
   domicilio: '[DOMICILIO PARA OÍR Y RECIBIR NOTIFICACIONES]',
-  correo: '[CORREO DE CONTACTO]',
+  correo: 'gatefold.app@gmail.com',
   actualizado: '4 de diciembre de 2026',
 };
 
