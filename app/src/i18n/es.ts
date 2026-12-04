@@ -253,6 +253,7 @@ const es = {
     share_album: 'te recomendó {{title}}',
     share_collection: 'te compartió la colección «{{title}}»',
     share_review: 'te compartió una reseña de {{title}}',
+    share_shelf: 'te compartió su colección física',
     share_plain: 'te compartió algo',
   },
   follows: {
@@ -291,6 +292,14 @@ const es = {
     none: 'No has bloqueado a nadie.',
     unblock: 'Desbloquear',
   },
+  physical: {
+    mine: 'Mi colección física',
+    of: 'Colección física de @{{username}}',
+    all: 'Todo',
+    publicToggle: 'Colección física pública',
+    publicHint: 'Los demás pueden verla en tu perfil y se la puedes enviar a tus amigos.',
+    hidden: 'Esta colección física es privada.',
+  },
   send: {
     button: 'Enviar a un amigo',
     title: 'Enviar a un amigo',
@@ -304,6 +313,7 @@ const es = {
     noFriends: 'Aún no sigues a nadie. Sigue a tus amigos para enviarles discos.',
     findPeople: 'Buscar personas',
     privateCollection: 'Esta colección es privada. Hazla pública para poder enviarla.',
+    privateShelf: 'Tu colección física es privada. Hazla pública para poder enviarla.',
     tooMany: 'Enviaste muchos en poco tiempo. Intenta más tarde.',
   },
   share: {
@@ -367,7 +377,7 @@ const es = {
   },
   shelf2: {
     collections: 'Colecciones',
-    physical: 'Físicos',
+    physical: 'Colección física',
     create: 'Crear',
     empty: 'El estante está vacío.',
     emptyMine: 'Tu estante está vacío. Agrega un disco y marca si lo tienes en vinilo, CD o casete.',
@@ -454,7 +464,7 @@ const es = {
     diary: 'Diario',
     reviews: 'Reseñas',
     collections: 'Colecciones',
-    shelf: 'Físico',
+    shelf: 'Colección física',
     notFound: 'Este perfil no existe.',
     share: 'Compartir perfil',
   },
@@ -467,7 +477,7 @@ const es = {
     privacySection: 'Privacidad',
     privateAccount: 'Cuenta privada',
     privateAccountHint: 'Aprobarás a cada persona que quiera seguirte.',
-    shelfPublic: 'Mostrar mi estante',
+    shelfPublic: 'Mostrar mi colección física',
     shelfPublicHint: 'El precio y lugar de compra siempre son privados.',
     platform: 'Plataforma predeterminada',
     account: 'Cuenta',

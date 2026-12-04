@@ -129,7 +129,7 @@ export default function ShareCardScreen() {
     <Screen scroll style={{ gap: space.lg, paddingBottom: space.xxl * 2, alignItems: 'stretch' }}>
       <Stack.Screen options={{ title: t('share.title') }} />
       <SendToFriend
-        subject={sending && (kind === 'collection' || kind === 'review') ? { kind, id, title, privateCollection: isPrivate } : null}
+        subject={sending && (kind === 'collection' || kind === 'review') ? { kind, id, title, blockedReason: isPrivate ? t('send.privateCollection') : undefined } : null}
         onClose={() => setSending(false)}
       />
       {Platform.OS !== 'web' ? (

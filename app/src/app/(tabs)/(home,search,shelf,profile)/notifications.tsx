@@ -19,7 +19,7 @@ type Note = {
   created_at: string;
   actor: { id: string; username: string | null; display_name: string | null; avatar_url: string | null } | null;
 };
-type ShareRef = { id: string; kind: 'album' | 'collection' | 'review'; subject_id: string; message: string | null; title?: string; cover?: string | null };
+type ShareRef = { id: string; kind: 'album' | 'collection' | 'review' | 'shelf'; subject_id: string; message: string | null; title?: string; cover?: string | null };
 type ReviewRef = { id: string; album: { title: string; cover_thumb_url: string | null; cover_url: string | null } | null };
 
 // Notifications: follows, follow requests (accept / reject), likes and comments.
@@ -53,17 +53,20 @@ export default function Notifications() {
       const { data: sh } = await supabase.from('shares').select('id, kind, subject_id, message').in('id', shareIds).returns<ShareRef[]>();
       const rows = sh ?? [];
       const ids = (k: ShareRef['kind']) => rows.filter((r) => r.kind === k).map((r) => r.subject_id);
-      const [a, c, r] = await Promise.all([
+      const [a, c, r, u] = await Promise.all([
         ids('album').length ? supabase.from('albums').select('id, title, cover_thumb_url, cover_url').in('id', ids('album')) : Promise.resolve({ data: [] as { id: string; title: string; cover_thumb_url: string | null; cover_url: string | null }[] }),
         ids('collection').length ? supabase.from('collections').select('id, title').in('id', ids('collection')) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
         ids('review').length ? supabase.from('reviews').select('id, album:albums(title, cover_thumb_url, cover_url)').in('id', ids('review')).returns<ReviewRef[]>() : Promise.resolve({ data: [] as ReviewRef[] }),
+        ids('shelf').length ? supabase.from('profiles').select('id, username').in('id', ids('shelf')) : Promise.resolve({ data: [] as { id: string; username: string | null }[] }),
       ]);
+      const owners = new Map((u.data ?? []).map((x) => [x.id, x.username]));
       const albums = new Map((a.data ?? []).map((x) => [x.id, x]));
       const cols = new Map((c.data ?? []).map((x) => [x.id, x]));
       const revMap = new Map((r.data ?? []).map((x) => [x.id, x]));
       for (const s of rows) {
         if (s.kind === 'album') { const x = albums.get(s.subject_id); s.title = x?.title; s.cover = x?.cover_thumb_url ?? x?.cover_url; }
         if (s.kind === 'collection') s.title = cols.get(s.subject_id)?.title;
+        if (s.kind === 'shelf') s.title = owners.get(s.subject_id) ?? undefined;
         if (s.kind === 'review') { const x = revMap.get(s.subject_id); s.title = x?.album?.title; s.cover = x?.album?.cover_thumb_url ?? x?.album?.cover_url; }
       }
       setShares(Object.fromEntries(rows.map((s) => [s.id, s])));
@@ -91,6 +94,7 @@ export default function Notifications() {
     const sh = n.type === 'share' && n.subject_id ? shares[n.subject_id] : undefined;
     if (sh?.kind === 'album') return router.push({ pathname: '/album/[id]', params: { id: sh.subject_id } });
     if (sh?.kind === 'collection') return router.push({ pathname: '/collection/[id]', params: { id: sh.subject_id } });
+    if (sh?.kind === 'shelf' && sh.title) return router.push({ pathname: '/physical/[username]', params: { username: sh.title } });
     if (sh?.kind === 'review') return router.push({ pathname: '/review/[id]', params: { id: sh.subject_id } });
     if ((n.type === 'review_like' || n.type === 'review_comment') && n.subject_id) return router.push({ pathname: '/review/[id]', params: { id: n.subject_id } });
     if (n.type === 'collection_like' && n.subject_id) return router.push({ pathname: '/collection/[id]', params: { id: n.subject_id } });

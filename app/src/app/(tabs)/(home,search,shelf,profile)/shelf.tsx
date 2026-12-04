@@ -6,25 +6,21 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { CollectionCard, type CollectionRow } from '@/components/CollectionCard';
-import { Cover } from '@/components/Cover';
+import { PhysicalCollection } from '@/components/PhysicalCollection';
 import { Button, Screen, ToggleRow } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
 
-type Row = { id: string; format: string; album: { id: string; title: string; artist_credit: string; cover_thumb_url: string | null; cover_url: string | null } | null };
 type Mode = 'collections' | 'physical';
-const FILTERS = ['all', 'vinyl', 'cd', 'cassette'] as const;
 
 // Estante: my collections and my physical records.
 export default function Shelf() {
   const { t } = useTranslation();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const me = session?.user.id;
   const [mode, setMode] = useState<Mode>('collections');
   const [collections, setCollections] = useState<CollectionRow[] | null>(null);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPublic, setNewPublic] = useState(true);
@@ -33,7 +29,7 @@ export default function Shelf() {
 
   const load = useCallback(async () => {
     if (!me) return;
-    const [{ data: cols }, { data: shelf }] = await Promise.all([
+    const [{ data: cols }] = await Promise.all([
       supabase
         .from('collections')
         .select('id, title, kind, visibility, items_count, collection_albums(album:albums(cover_thumb_url, cover_url))')
@@ -43,16 +39,8 @@ export default function Shelf() {
         .order('position', { referencedTable: 'collection_albums' })
         .limit(4, { referencedTable: 'collection_albums' })
         .returns<CollectionRow[]>(),
-      supabase
-        .from('shelf_items')
-        .select('id, format, album:albums(id, title, artist_credit, cover_thumb_url, cover_url)')
-        .eq('user_id', me)
-        .eq('status', 'owned')
-        .order('created_at', { ascending: false })
-        .returns<Row[]>(),
     ]);
     setCollections(cols ?? []);
-    setRows(shelf ?? []);
   }, [me]);
 
   useFocusEffect(
@@ -76,7 +64,6 @@ export default function Shelf() {
     router.push({ pathname: '/collection/[id]', params: { id: data as string } });
   }
 
-  const shown = filter === 'all' ? rows : rows.filter((r) => r.format === filter);
 
   return (
     <Screen style={{ paddingBottom: 0, gap: space.md }}>
@@ -139,40 +126,7 @@ export default function Shelf() {
         ) : (
           <>
             <Button testID="shelf-scan" label={t('add.scan')} onPress={() => router.push('/scan')} icon={<Ionicons name="barcode-outline" size={20} color={colors.accentText} />} />
-            <View style={styles.filters}>
-              {FILTERS.map((f) => (
-                <Pressable key={f} onPress={() => setFilter(f)} style={[styles.filter, filter === f && styles.filterOn]} accessibilityRole="tab" accessibilityState={{ selected: filter === f }}>
-                  <Text style={[styles.filterText, filter === f && { color: colors.text }]}>
-                    {f === 'all' ? `${rows.length}` : `${t(`shelf2.formats.${f}`)} ${rows.filter((r) => r.format === f).length}`}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            {shown.length === 0 ? <Text style={[type.small, { paddingVertical: space.lg }]}>{t('shelf2.emptyMine')}</Text> : null}
-            <View style={styles.grid}>
-              {shown.map((it) =>
-                it.album ? (
-                  <Pressable
-                    key={it.id}
-                    style={styles.tile}
-                    onPress={() => router.push({ pathname: '/album/[id]', params: { id: it.album!.id } })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${it.album.title}, ${t(`shelf2.formats.${it.format}`)}`}
-                  >
-                    <View style={{ width: '100%', aspectRatio: 1 }}>
-                      <Cover uri={it.album.cover_thumb_url ?? it.album.cover_url} size={200} style={{ width: '100%', height: '100%' }} />
-                      <Text style={styles.badge}>{t(`shelf2.formats.${it.format}`)}</Text>
-                    </View>
-                    <Text style={styles.title} numberOfLines={1}>
-                      {it.album.title}
-                    </Text>
-                    <Text style={type.small} numberOfLines={1}>
-                      {it.album.artist_credit}
-                    </Text>
-                  </Pressable>
-                ) : null,
-              )}
-            </View>
+            {me && profile?.username ? <PhysicalCollection ownerId={me} username={profile.username} shelfPublic={profile.shelf_public ?? true} /> : null}
           </>
         )}
       </ScrollView>
@@ -195,25 +149,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     color: colors.text,
     fontSize: 16,
-  },
-  filters: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-  filter: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },
-  filterOn: { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border },
-  filterText: { color: colors.textMuted, fontWeight: '600', fontSize: 13 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  tile: { width: '30%', flexGrow: 1, maxWidth: '32%', gap: 2 },
-  title: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
-  badge: {
-    position: 'absolute',
-    right: 4,
-    bottom: 4,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    fontSize: 10,
-    fontWeight: '700',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    overflow: 'hidden',
   },
 });

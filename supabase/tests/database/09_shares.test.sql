@@ -16,10 +16,12 @@ select is((select public.follow_user('00000000-0000-0000-0000-0000000000b2')), '
 select lives_ok($$ insert into public.shares (recipient_id, kind, subject_id, message) values ('00000000-0000-0000-0000-0000000000b2', 'album', '00000000-0000-0000-0000-00000000a1b1', '¡Escúchalo!') $$, 'send to someone you follow');
 select throws_ok($$ insert into public.shares (recipient_id, kind, subject_id) values ('00000000-0000-0000-0000-0000000000c3', 'album', '00000000-0000-0000-0000-00000000a1b1') $$, '42501', null, 'not to people you do not follow');
 select throws_ok($$ insert into public.shares (sender_id, recipient_id, kind, subject_id) values ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000b2', 'album', '00000000-0000-0000-0000-00000000a1b1') $$, '42501', null, 'not on behalf of someone else');
+select lives_ok($$ insert into public.shares (recipient_id, kind, subject_id) values ('00000000-0000-0000-0000-0000000000b2', 'shelf', auth.uid()) $$, 'send your physical collection');
+select throws_ok($$ insert into public.shares (recipient_id, kind, subject_id) values ('00000000-0000-0000-0000-0000000000b2', 'playlist', auth.uid()) $$, '23514', null, 'unknown kinds rejected');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
-select is((select message from public.shares), '¡Escúchalo!', 'recipient sees it');
-select is((select count(*)::int from public.notifications where type = 'share'), 1, 'recipient notified');
+select is((select message from public.shares where kind = 'album'), '¡Escúchalo!', 'recipient sees it');
+select is((select count(*)::int from public.notifications where type = 'share'), 2, 'recipient notified');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c3', true);
 select is((select count(*)::int from public.shares), 0, 'others do not see it');

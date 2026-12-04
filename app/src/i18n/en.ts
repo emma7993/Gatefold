@@ -247,6 +247,7 @@ const en: Strings = {
     share_album: 'recommended {{title}} to you',
     share_collection: 'shared the collection “{{title}}” with you',
     share_review: 'shared a review of {{title}} with you',
+    share_shelf: 'shared their physical collection with you',
     share_plain: 'shared something with you',
   },
   follows: {
@@ -285,6 +286,14 @@ const en: Strings = {
     none: "You haven't blocked anyone.",
     unblock: 'Unblock',
   },
+  physical: {
+    mine: 'My physical collection',
+    of: "@{{username}}'s physical collection",
+    all: 'All',
+    publicToggle: 'Public physical collection',
+    publicHint: 'Others can see it on your profile and you can send it to friends.',
+    hidden: 'This physical collection is private.',
+  },
   send: {
     button: 'Send to a friend',
     title: 'Send to a friend',
@@ -298,6 +307,7 @@ const en: Strings = {
     noFriends: "You don't follow anyone yet. Follow your friends to send them records.",
     findPeople: 'Find people',
     privateCollection: 'This collection is private. Make it public to send it.',
+    privateShelf: 'Your physical collection is private. Make it public to send it.',
     tooMany: 'You sent a lot in a short time. Try again later.',
   },
   share: {
@@ -361,7 +371,7 @@ const en: Strings = {
   },
   shelf2: {
     collections: 'Collections',
-    physical: 'Physical',
+    physical: 'Physical collection',
     create: 'Create',
     empty: 'The shelf is empty.',
     emptyMine: 'Your shelf is empty. Add a record and mark it as vinyl, CD or cassette.',
@@ -448,7 +458,7 @@ const en: Strings = {
     diary: 'Diary',
     reviews: 'Reviews',
     collections: 'Collections',
-    shelf: 'Physical',
+    shelf: 'Physical collection',
     notFound: 'This profile does not exist.',
     share: 'Share profile',
   },
@@ -461,7 +471,7 @@ const en: Strings = {
     privacySection: 'Privacy',
     privateAccount: 'Private account',
     privateAccountHint: 'You approve everyone who wants to follow you.',
-    shelfPublic: 'Show my shelf',
+    shelfPublic: 'Show my physical collection',
     shelfPublicHint: 'Price and place of purchase are always private.',
     platform: 'Default platform',
     account: 'Account',

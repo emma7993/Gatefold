@@ -11,7 +11,8 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: Inicio «Para ti / Siguiendo» (feed de quienes sigues: calificaciones, reseñas, físicos, colecciones, a quién siguen), sugerencias de gente para seguir.
 - Hecho: notificaciones con campana y contador; aceptar o rechazar solicitudes de seguimiento.
 - Hecho: me gusta y comentarios en reseñas (página de reseña), me gusta en colecciones, listas de seguidores y seguidos.
-- Hecho: «Enviar a un amigo» (disco, colección o reseña a quien sigues, con mensaje; llega como notificación) y switch «Colección pública» en la colección, al crearla en Estante y en la hoja de agregar.
+- Hecho: «Enviar a un amigo» (disco, colección, reseña o colección física a quien sigues, con mensaje; llega como notificación) y switch «Colección pública» en la colección, al crearla en Estante y en la hoja de agregar.
+- Hecho: «Físicos» ahora es «Colección física», con página propia, switch de pública y envío; las colecciones se ven como un estante (discos sobre repisas).
 - Hecho: bloquear y reportar (perfiles, reseñas, comentarios, colecciones), cuentas bloqueadas en Ajustes, bandeja `reports_inbox` para el equipo.
 - Pendiente: notificaciones push (con la app nativa), menciones @.
 

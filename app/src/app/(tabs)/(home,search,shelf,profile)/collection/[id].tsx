@@ -5,9 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { Cover } from '@/components/Cover';
 import { ReportSheet } from '@/components/ReportSheet';
 import { SendToFriend } from '@/components/SendToFriend';
+import { ShelfView } from '@/components/ShelfView';
 import { EmptyState, Screen, ToggleRow } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -107,7 +107,7 @@ export default function CollectionScreen() {
       <Stack.Screen options={{ title: '' }} />
       <ReportSheet target={reporting ? { type: 'collection', id: c.id } : null} onClose={() => setReporting(false)} />
       <SendToFriend
-        subject={sending ? { kind: 'collection', id: c.id, title: c.kind === 'listen_later' ? t('add.listenLater') : c.title, privateCollection: c.visibility === 'private' } : null}
+        subject={sending ? { kind: 'collection', id: c.id, title: c.kind === 'listen_later' ? t('add.listenLater') : c.title, blockedReason: c.visibility === 'private' ? t('send.privateCollection') : undefined } : null}
         onClose={() => setSending(false)}
       />
       <View style={{ gap: 4 }}>
@@ -172,35 +172,25 @@ export default function CollectionScreen() {
       ) : null}
 
       {items.length === 0 ? <Text style={type.small}>{t('collection.empty')}</Text> : null}
-      <View style={styles.grid}>
-        {items.map((it, i) =>
-          it.album ? (
-            <Pressable
-              key={it.id}
-              style={styles.tile}
-              onPress={() => router.push({ pathname: '/album/[id]', params: { id: it.album!.id } })}
-              accessibilityRole="button"
-              accessibilityLabel={`${it.album.title} — ${it.album.artist_credit}`}
-            >
-              <View style={{ width: '100%', aspectRatio: 1 }}>
-                <Cover uri={it.album.cover_thumb_url ?? it.album.cover_url} size={200} style={{ width: '100%', height: '100%' }} />
-                {c.is_ranked ? <Text style={styles.rank}>{i + 1}</Text> : null}
-              </View>
-              <Text style={styles.tileTitle} numberOfLines={1}>
-                {it.album.title}
-              </Text>
-              <Text style={type.small} numberOfLines={1}>
-                {it.album.artist_credit}
-              </Text>
-              {it.note ? (
-                <Text style={styles.note} numberOfLines={3}>
-                  “{it.note}”
-                </Text>
-              ) : null}
-            </Pressable>
-          ) : null,
-        )}
-      </View>
+      {items.length ? (
+        <ShelfView
+          testID="collection-shelf"
+          items={items.flatMap((it, i) =>
+            it.album
+              ? [{
+                  key: it.id,
+                  cover: it.album.cover_thumb_url ?? it.album.cover_url,
+                  title: it.album.title,
+                  subtitle: it.album.artist_credit,
+                  rank: c.is_ranked ? i + 1 : undefined,
+                  note: it.note,
+                  label: `${it.album.title} — ${it.album.artist_credit}`,
+                  onPress: () => router.push({ pathname: '/album/[id]', params: { id: it.album!.id } }),
+                }]
+              : [],
+          )}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -209,9 +199,4 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, marginTop: 4 },
   editText: { color: colors.text, fontWeight: '600', fontSize: 13 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  tile: { width: '30%', flexGrow: 1, maxWidth: '32%', gap: 2 },
-  tileTitle: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
-  note: { color: colors.textMuted, fontSize: 12, fontStyle: 'italic', marginTop: 2 },
-  rank: { position: 'absolute', left: 6, top: 4, color: colors.text, fontWeight: '800', fontSize: 16, textShadowColor: '#000', textShadowRadius: 4 },
 });

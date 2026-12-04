@@ -33,6 +33,7 @@ export default function TabStack() {
       <Stack.Screen name="notifications" options={pushed} />
       <Stack.Screen name="review/[id]" options={pushed} />
       <Stack.Screen name="follows" options={pushed} />
+      <Stack.Screen name="physical/[username]" options={pushed} />
     </Stack>
   );
 }

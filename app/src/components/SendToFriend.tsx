@@ -11,7 +11,7 @@ import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
 
-export type ShareKind = 'album' | 'collection' | 'review';
+export type ShareKind = 'album' | 'collection' | 'review' | 'shelf';
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
 
 /**
@@ -22,7 +22,7 @@ export function SendToFriend({
   subject,
   onClose,
 }: {
-  subject: { kind: ShareKind; id: string; title: string; privateCollection?: boolean } | null;
+  subject: { kind: ShareKind; id: string; title: string; blockedReason?: string } | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -103,8 +103,8 @@ export function SendToFriend({
               <Text style={type.title}>{t('send.title')}</Text>
               <Text style={type.small} numberOfLines={1}>{subject?.title}</Text>
 
-              {subject?.privateCollection ? (
-                <Text style={styles.warn}>{t('send.privateCollection')}</Text>
+              {subject?.blockedReason ? (
+                <Text style={styles.warn}>{subject.blockedReason}</Text>
               ) : people === null ? (
                 <ActivityIndicator color={colors.accent} />
               ) : people.length === 0 ? (
