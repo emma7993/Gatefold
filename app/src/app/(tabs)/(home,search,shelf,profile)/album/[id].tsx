@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Cover } from '@/components/Cover';
 import { Gatefold } from '@/components/Gatefold';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
+import { SendToFriend } from '@/components/SendToFriend';
 import { Stars, StarsInput } from '@/components/Stars';
 import { Button, EmptyState, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -35,6 +36,7 @@ export default function AlbumScreen() {
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [rateError, setRateError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
   // Reload whenever the screen comes back into focus (e.g. after logging a listen).
   const load = useCallback(async () => {
@@ -169,7 +171,19 @@ export default function AlbumScreen() {
 
   return (
     <Screen scroll style={{ gap: space.xl, paddingBottom: space.xxl * 2 }}>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: me
+            ? () => (
+                <Pressable testID="send-album" onPress={() => setSending(true)} hitSlop={10} style={{ paddingHorizontal: space.sm }} accessibilityRole="button" accessibilityLabel={t('send.button')}>
+                  <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
+                </Pressable>
+              )
+            : undefined,
+        }}
+      />
+      <SendToFriend subject={sending ? { kind: 'album', id: album.id, title: `${album.title} — ${album.artist_credit}` } : null} onClose={() => setSending(false)} />
 
       {/* The sleeve: the cover opens on its spine; inside, side A of the tracklist. */}
       <View style={{ alignItems: 'center', gap: space.sm }}>

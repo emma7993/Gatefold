@@ -13,12 +13,13 @@ import { colors, radius, space, type } from '@/theme';
 
 type Note = {
   id: number;
-  type: 'follow' | 'follow_request' | 'follow_accepted' | 'review_like' | 'review_comment' | 'collection_like';
+  type: 'follow' | 'follow_request' | 'follow_accepted' | 'review_like' | 'review_comment' | 'collection_like' | 'share';
   subject_id: string | null;
   read_at: string | null;
   created_at: string;
   actor: { id: string; username: string | null; display_name: string | null; avatar_url: string | null } | null;
 };
+type ShareRef = { id: string; kind: 'album' | 'collection' | 'review'; subject_id: string; message: string | null; title?: string; cover?: string | null };
 type ReviewRef = { id: string; album: { title: string; cover_thumb_url: string | null; cover_url: string | null } | null };
 
 // Notifications: follows, follow requests (accept / reject), likes and comments.
@@ -27,6 +28,7 @@ export default function Notifications() {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewRef>>({});
   const [collections, setCollections] = useState<Record<string, string>>({});
+  const [shares, setShares] = useState<Record<string, ShareRef>>({});
   const [answered, setAnswered] = useState<Record<number, 'accepted' | 'rejected'>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +47,27 @@ export default function Notifications() {
       collectionIds.length ? supabase.from('collections').select('id, title').in('id', collectionIds) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
     ]);
     setReviews(Object.fromEntries((revs ?? []).map((r) => [r.id, r])));
+    // Shares: the record, collection or review someone sent me.
+    const shareIds = list.filter((n) => n.type === 'share' && n.subject_id).map((n) => n.subject_id!);
+    if (shareIds.length) {
+      const { data: sh } = await supabase.from('shares').select('id, kind, subject_id, message').in('id', shareIds).returns<ShareRef[]>();
+      const rows = sh ?? [];
+      const ids = (k: ShareRef['kind']) => rows.filter((r) => r.kind === k).map((r) => r.subject_id);
+      const [a, c, r] = await Promise.all([
+        ids('album').length ? supabase.from('albums').select('id, title, cover_thumb_url, cover_url').in('id', ids('album')) : Promise.resolve({ data: [] as { id: string; title: string; cover_thumb_url: string | null; cover_url: string | null }[] }),
+        ids('collection').length ? supabase.from('collections').select('id, title').in('id', ids('collection')) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+        ids('review').length ? supabase.from('reviews').select('id, album:albums(title, cover_thumb_url, cover_url)').in('id', ids('review')).returns<ReviewRef[]>() : Promise.resolve({ data: [] as ReviewRef[] }),
+      ]);
+      const albums = new Map((a.data ?? []).map((x) => [x.id, x]));
+      const cols = new Map((c.data ?? []).map((x) => [x.id, x]));
+      const revMap = new Map((r.data ?? []).map((x) => [x.id, x]));
+      for (const s of rows) {
+        if (s.kind === 'album') { const x = albums.get(s.subject_id); s.title = x?.title; s.cover = x?.cover_thumb_url ?? x?.cover_url; }
+        if (s.kind === 'collection') s.title = cols.get(s.subject_id)?.title;
+        if (s.kind === 'review') { const x = revMap.get(s.subject_id); s.title = x?.album?.title; s.cover = x?.album?.cover_thumb_url ?? x?.album?.cover_url; }
+      }
+      setShares(Object.fromEntries(rows.map((s) => [s.id, s])));
+    }
     setCollections(Object.fromEntries((cols ?? []).map((c) => [c.id, c.title])));
     setNotes(list);
     if (list.some((n) => !n.read_at)) await supabase.rpc('mark_notifications_read');
@@ -65,6 +88,10 @@ export default function Notifications() {
   }
 
   function open(n: Note) {
+    const sh = n.type === 'share' && n.subject_id ? shares[n.subject_id] : undefined;
+    if (sh?.kind === 'album') return router.push({ pathname: '/album/[id]', params: { id: sh.subject_id } });
+    if (sh?.kind === 'collection') return router.push({ pathname: '/collection/[id]', params: { id: sh.subject_id } });
+    if (sh?.kind === 'review') return router.push({ pathname: '/review/[id]', params: { id: sh.subject_id } });
     if ((n.type === 'review_like' || n.type === 'review_comment') && n.subject_id) return router.push({ pathname: '/review/[id]', params: { id: n.subject_id } });
     if (n.type === 'collection_like' && n.subject_id) return router.push({ pathname: '/collection/[id]', params: { id: n.subject_id } });
     if (n.actor?.username) router.push({ pathname: '/u/[username]', params: { username: n.actor.username } });
@@ -114,7 +141,10 @@ export default function Notifications() {
           {requests.length ? <Text style={type.label}>{t('notifications.activity')}</Text> : null}
           {rest.map((n) => {
             const review = n.subject_id ? reviews[n.subject_id] : undefined;
+            const share = n.type === 'share' && n.subject_id ? shares[n.subject_id] : undefined;
+            const cover = share ? share.cover : review?.album ? review.album.cover_thumb_url ?? review.album.cover_url : undefined;
             const detail =
+              n.type === 'share' ? (share?.title ? t(`notifications.share_${share.kind}`, { title: share.title }) : t('notifications.share_plain')) :
               n.type === 'collection_like' ? (n.subject_id && collections[n.subject_id] ? t('notifications.collection_like', { title: collections[n.subject_id] }) : t('notifications.collection_like_plain'))
               : n.type === 'review_like' || n.type === 'review_comment' ? (review?.album?.title ? t(`notifications.${n.type}`, { title: review.album.title }) : t(`notifications.${n.type}_plain`))
               : t(`notifications.${n.type}`);
@@ -125,9 +155,10 @@ export default function Notifications() {
                   <Text style={styles.text} numberOfLines={3}>
                     <Text style={styles.name}>{n.actor?.display_name || `@${n.actor?.username}`}</Text> {detail}
                   </Text>
+                  {share?.message ? <Text style={styles.quote} numberOfLines={4}>“{share.message}”</Text> : null}
                   <Text style={type.small}>{timeAgo(n.created_at, i18n.language)}</Text>
                 </View>
-                {review?.album ? <Cover uri={review.album.cover_thumb_url ?? review.album.cover_url} size={44} /> : null}
+                {cover !== undefined ? <Cover uri={cover} size={44} /> : null}
               </Pressable>
             );
           })}
@@ -143,6 +174,7 @@ const styles = StyleSheet.create({
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   text: { flex: 1, color: colors.textMuted, fontSize: 14, lineHeight: 19 },
   name: { color: colors.text, fontWeight: '700' },
+  quote: { color: colors.text, fontSize: 14, lineHeight: 19, fontStyle: 'italic', marginVertical: 2 },
   btn: { minHeight: 34, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
   btnPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
   btnPrimaryText: { color: colors.accentText, fontWeight: '700', fontSize: 13 },

@@ -45,6 +45,8 @@ export default function AddToCollection() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newPublic, setNewPublic] = useState(true);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [logDiary, setLogDiary] = useState(false);
   const [dateChoice, setDateChoice] = useState<DateChoice>('today');
   const [customDate, setCustomDate] = useState('');
@@ -154,6 +156,24 @@ export default function AddToCollection() {
     }
     setSaving(true);
     setError(null);
+    // A private new collection is created first (save_album makes public ones).
+    const ids = [...selected];
+    let newPublicName = newCollection;
+    if (newCollection && !newPublic) {
+      let cid = createdId;
+      if (!cid) {
+        const { data, error: e } = await supabase.rpc('create_collection', { p_title: newCollection, p_visibility: 'private' });
+        if (e || !data) {
+          setSaving(false);
+          setError(friendlyError(e));
+          return;
+        }
+        cid = data as string;
+        setCreatedId(cid);
+      }
+      ids.push(cid);
+      newPublicName = '';
+    }
     const { error: rpcError } = await supabase.rpc('save_album', {
       p_album_id: album.id,
       p_rating: listenLater ? null : rating,
@@ -162,8 +182,8 @@ export default function AddToCollection() {
       p_listen_later: listenLater,
       p_formats: [...formats],
       p_release_id: params.releaseId ?? null,
-      p_collection_ids: [...selected],
-      p_new_collection: newCollection || null,
+      p_collection_ids: ids,
+      p_new_collection: newPublicName || null,
       p_log_listen: Boolean(date),
       p_listened_on: date,
     });
@@ -331,6 +351,9 @@ export default function AddToCollection() {
                     </Pressable>
                   ) : null}
                 </View>
+              ) : null}
+              {creating ? (
+                <ToggleRow label={t('collection.publicToggle')} hint={newPublic ? t('collection.publicHint') : t('collection.privateHint')} value={newPublic} onValueChange={setNewPublic} />
               ) : (
                 <Pressable testID="new-collection" onPress={() => setCreating(true)} style={styles.collection} accessibilityRole="button">
                   <Ionicons name="add" size={22} color={colors.accent} />

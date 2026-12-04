@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthProvider';
 import { CollectionCard, type CollectionRow } from '@/components/CollectionCard';
 import { Cover } from '@/components/Cover';
-import { Button, Screen } from '@/components/ui';
+import { Button, Screen, ToggleRow } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -27,6 +27,7 @@ export default function Shelf() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newPublic, setNewPublic] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,7 +65,7 @@ export default function Shelf() {
     if (!newName.trim()) return;
     setBusy(true);
     setError(null);
-    const { data, error: rpcError } = await supabase.rpc('create_collection', { p_title: newName.trim() });
+    const { data, error: rpcError } = await supabase.rpc('create_collection', { p_title: newName.trim(), p_visibility: newPublic ? 'public' : 'private' });
     setBusy(false);
     if (rpcError || !data) {
       setError(friendlyError(rpcError));
@@ -99,6 +100,7 @@ export default function Shelf() {
         {mode === 'collections' ? (
           <>
             {creating ? (
+              <View style={{ gap: space.sm }}>
               <View style={styles.newRow}>
                 <TextInput
                   testID="shelf-new-collection"
@@ -113,6 +115,8 @@ export default function Shelf() {
                   returnKeyType="done"
                 />
                 <Button label={t('shelf2.create')} onPress={create} loading={busy} disabled={!newName.trim()} />
+              </View>
+              <ToggleRow label={t('collection.publicToggle')} hint={newPublic ? t('collection.publicHint') : t('collection.privateHint')} value={newPublic} onValueChange={setNewPublic} />
               </View>
             ) : (
               <Button

@@ -5,6 +5,8 @@ import { ActivityIndicator, Image, Platform, Share, StyleSheet, Text, View } fro
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
+import { useAuth } from '@/auth/AuthProvider';
+import { SendToFriend } from '@/components/SendToFriend';
 import { Button, Screen } from '@/components/ui';
 import { canvasToBlob, downloadBlob, publicUrl, renderCard, shareOrDownload, type CardSpec } from '@/lib/shareCard';
 import { supabase } from '@/lib/supabase';
@@ -77,6 +79,11 @@ export default function ShareCardScreen() {
   const [img, setImg] = useState<{ uri: string; blob: Blob; file: string; text: string; link: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const { session } = useAuth();
+  const [sending, setSending] = useState(false);
+  const [title, setTitle] = useState('');
+  const [isPrivate, setIsPrivate] = useState(false);
+  const canSend = Boolean(session) && (kind === 'collection' || kind === 'review');
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -85,6 +92,11 @@ export default function ShareCardScreen() {
       try {
         const data = await load(kind, id, t);
         if (!data) throw new Error('not found');
+        if (alive) setTitle(data.spec.title);
+        if (kind === 'collection') {
+          const { data: c } = await supabase.from('collections').select('visibility').eq('id', id).maybeSingle();
+          if (alive) setIsPrivate(c?.visibility === 'private');
+        }
         const canvas = await renderCard(data.spec);
         const blob = await canvasToBlob(canvas);
         if (alive) setImg({ uri: URL.createObjectURL(blob), blob, file: data.file, text: `${data.text}\n${data.link}`, link: data.link });
@@ -116,6 +128,10 @@ export default function ShareCardScreen() {
   return (
     <Screen scroll style={{ gap: space.lg, paddingBottom: space.xxl * 2, alignItems: 'stretch' }}>
       <Stack.Screen options={{ title: t('share.title') }} />
+      <SendToFriend
+        subject={sending && (kind === 'collection' || kind === 'review') ? { kind, id, title, privateCollection: isPrivate } : null}
+        onClose={() => setSending(false)}
+      />
       {Platform.OS !== 'web' ? (
         <Text style={type.body}>{t('share.webOnly')}</Text>
       ) : failed ? (
@@ -130,6 +146,9 @@ export default function ShareCardScreen() {
           <Image testID="share-preview" source={{ uri: img.uri }} style={styles.preview} resizeMode="contain" accessibilityLabel={t('share.title')} />
           <Button testID="share-image" label={t('share.shareImage')} onPress={share} icon={<Ionicons name="share-outline" size={18} color={colors.accentText} />} />
           <Button variant="secondary" label={t('share.download')} onPress={() => (downloadBlob(img.blob, img.file), setNote(t('share.downloaded')))} />
+          {canSend ? (
+            <Button testID="share-send" variant="secondary" label={t('send.button')} onPress={() => setSending(true)} icon={<Ionicons name="paper-plane-outline" size={18} color={colors.text} />} />
+          ) : null}
           <Button variant="ghost" label={t('share.copyLink')} onPress={copyLink} />
           {note ? <Text style={[type.small, { textAlign: 'center' }]}>{note}</Text> : null}
           <Text style={[type.small, { textAlign: 'center' }]}>{t('share.hint')}</Text>
