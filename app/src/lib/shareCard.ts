@@ -260,11 +260,10 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-/** Public address of a page (the current site on web). */
+/** Public address of a page, for sharing. */
 export function publicUrl(path: string) {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
-      ? window.location.origin
-      : process.env.EXPO_PUBLIC_SITE_URL || 'https://gatefold.emma-7993.workers.dev';
+  // Shared links always point at the public domain (local dev keeps its own).
+  const local = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location?.hostname ?? '');
+  const origin = local ? window.location.origin : process.env.EXPO_PUBLIC_SITE_URL || 'https://gatefoldapp.app';
   return `${origin}${path}`;
 }

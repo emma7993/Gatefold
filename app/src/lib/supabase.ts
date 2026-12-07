@@ -27,3 +27,32 @@ if (Platform.OS !== 'web') {
     else supabase.auth.stopAutoRefresh();
   });
 }
+
+// Moving from the old address: carry the session along so nobody is signed
+// out (guest accounts only live in this browser). The refresh token travels in
+// the URL fragment, which never reaches a server, and is removed on arrival.
+export const SITE_URL = 'https://gatefoldapp.app';
+const OLD_HOSTS = ['gatefold.emma-7993.workers.dev'];
+if (Platform.OS === 'web' && typeof window !== 'undefined' && isSupabaseConfigured) {
+  const { hostname, pathname, search, hash } = window.location;
+  if (OLD_HOSTS.includes(hostname)) {
+    supabase.auth
+      .getSession()
+      .then(({ data }) => data.session?.refresh_token)
+      .catch(() => undefined)
+      .then((token) => {
+        window.location.replace(`${SITE_URL}${pathname}${search}${token ? `#gf_handoff=${encodeURIComponent(token)}` : hash}`);
+      });
+  } else {
+    const handoff = hash.match(/gf_handoff=([^&]+)/);
+    if (handoff) {
+      // The router may write the first URL back; keep scrubbing until it's gone.
+      const scrub = () => {
+        if (window.location.hash.includes('gf_handoff=')) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      };
+      scrub();
+      [0, 300, 1000, 2500].forEach((ms) => setTimeout(scrub, ms));
+      supabase.auth.refreshSession({ refresh_token: decodeURIComponent(handoff[1]) }).catch(() => undefined).finally(scrub);
+    }
+  }
+}
