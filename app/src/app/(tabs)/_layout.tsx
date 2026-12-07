@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,16 +38,10 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="(home)" options={{ title: t('tabs.home'), tabBarIcon: icon('disc-outline', 'disc') }} />
-      <Tabs.Screen name="(search)" options={{ title: t('tabs.search'), tabBarIcon: icon('search-outline', 'search') }} />
+      <Tabs.Screen name="(news)" options={{ title: t('tabs.news'), tabBarIcon: icon('newspaper-outline', 'newspaper') }} />
       <Tabs.Screen
-        name="log"
-        // ⊕ is not a tab: it opens the "Agregar a colección" sheet.
-        listeners={{
-          tabPress: (e) => {
-            e.preventDefault();
-            router.push('/add-to-collection');
-          },
-        }}
+        name="(search)"
+        // The centre button: search the catalog or scan a barcode to add a record.
         options={{
           title: t('tabs.log'),
           tabBarAccessibilityLabel: t('tabs.log'),

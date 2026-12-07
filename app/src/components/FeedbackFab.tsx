@@ -8,7 +8,8 @@ import { colors, radius, space } from '@/theme';
 /** Which feedback area a screen belongs to (preselected in the form). */
 export function areaFor(path: string) {
   if (path === '/' || path === '') return 'home';
-  if (path.startsWith('/search') || path.startsWith('/artist')) return 'search';
+  if (path.startsWith('/search')) return 'add';
+  if (path.startsWith('/artist')) return 'search';
   if (path.startsWith('/album')) return 'album';
   if (path.startsWith('/shelf') || path.startsWith('/collection')) return 'shelf';
   if (/^\/(me|u\/|settings|top4)/.test(path)) return 'profile';

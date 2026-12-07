@@ -2,15 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Avatar } from '@/components/Avatar';
 import { Cover } from '@/components/Cover';
+import { CoverWall } from '@/components/CoverWall';
 import { Screen } from '@/components/ui';
 import { albumKey, openAlbum, type AlbumRef } from '@/lib/albums';
 import { supabase } from '@/lib/supabase';
-import type { Album, ArtistHit, Profile, SearchAll, SearchResult, TrackHit } from '@/lib/types';
+import type { ArtistHit, Profile, SearchAll, SearchResult, TrackHit } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
 type Filter = 'all' | 'albums' | 'artists' | 'tracks' | 'users' | 'collections';
@@ -27,21 +28,11 @@ export default function Search() {
   const [music, setMusic] = useState<SearchAll>(EMPTY);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [collections, setCollections] = useState<CollectionHit[]>([]);
-  const [recent, setRecent] = useState<Album[]>([]);
+  const [focused, setFocused] = useState(false);
   const [loading, setLoading] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
-
-  useEffect(() => {
-    supabase
-      .from('albums')
-      .select('id, mbid, title, artist_credit, release_date, cover_url, cover_thumb_url')
-      .order('created_at', { ascending: false })
-      .limit(12)
-      .returns<Album[]>()
-      .then(({ data }) => setRecent(data ?? []));
-  }, []);
 
   // One query feeds every section; music, users and collections load in parallel.
   useEffect(() => {
@@ -171,6 +162,7 @@ export default function Search() {
 
   return (
     <Screen style={{ paddingBottom: 0, gap: space.md }}>
+      {!hasQuery && !focused ? <Text style={type.title}>{t('add.tabTitle')}</Text> : null}
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
@@ -185,6 +177,9 @@ export default function Search() {
           autoCorrect={false}
           returnKeyType="search"
           clearButtonMode="while-editing"
+          onFocus={() => setFocused(true)}
+          // Delay: a tap on the scan option below must land before it hides.
+          onBlur={() => setTimeout(() => setFocused(false), 250)}
           accessibilityLabel={t('search.hint')}
         />
         {loading ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
@@ -213,23 +208,28 @@ export default function Search() {
       {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
 
       {!hasQuery ? (
-        <FlatList
-          key="recent"
-          data={recent}
-          numColumns={3}
-          keyExtractor={(a) => a.id}
-          columnWrapperStyle={{ gap: space.sm }}
-          contentContainerStyle={{ gap: space.sm, paddingBottom: space.xl }}
-          ListHeaderComponent={<Text style={[type.label, { marginBottom: space.xs }]}>{t('search.recent')}</Text>}
-          ListEmptyComponent={<Text style={type.small}>{t('search.recentEmpty')}</Text>}
-          renderItem={({ item }) => (
-            <Pressable style={{ flex: 1 / 3 }} onPress={() => router.push({ pathname: '/album/[id]', params: { id: item.id } })} accessibilityRole="button" accessibilityLabel={`${item.title} — ${item.artist_credit}`}>
-              <View style={{ aspectRatio: 1, width: '100%' }}>
-                <Cover uri={item.cover_thumb_url ?? item.cover_url} size={200} style={{ width: '100%', height: '100%' }} />
+        focused ? (
+          <View style={{ gap: space.sm }}>
+            <Pressable
+              testID="search-scan"
+              onPress={() => router.push('/scan')}
+              style={({ pressed }) => [styles.scanRow, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+            >
+              <View style={styles.scanIcon}>
+                <Ionicons name="barcode-outline" size={24} color={colors.accentText} />
               </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.rowTitle}>{t('add.scan')}</Text>
+                <Text style={type.small}>{t('add.scanHint')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
-          )}
-        />
+            <Text style={type.small}>{t('add.searchHint')}</Text>
+          </View>
+        ) : (
+          <CoverWall />
+        )
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl * 2 }}>
           {nothing ? <Text style={type.small}>{t('search.noResults', { q: query })}</Text> : null}
@@ -358,6 +358,8 @@ const styles = StyleSheet.create({
   topTitle: { color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   topMeta: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   kindPill: { backgroundColor: colors.bg, color: colors.text, fontWeight: '700', fontSize: 12, paddingHorizontal: space.md, paddingVertical: 4, borderRadius: radius.pill, overflow: 'hidden' },
+  scanRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md },
+  scanIcon: { width: 48, height: 48, borderRadius: radius.sm, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 6, minHeight: 60 },
   rowTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
   artistBubble: { width: 104, alignItems: 'center', gap: 6 },

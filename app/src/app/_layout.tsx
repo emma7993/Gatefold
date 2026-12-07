@@ -90,6 +90,7 @@ function RootStack() {
         <Stack.Screen name="collection-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="share-card" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="feedback" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
+        <Stack.Screen name="post-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="taste-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
       </Stack.Protected>
 

@@ -17,6 +17,12 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: menciones @ en reseñas y comentarios (sugerencias al escribir, enlace al perfil, notificación; respeta cuentas privadas y bloqueos).
 - Pendiente: notificaciones push (con la app nativa).
 
+## Pestañas nuevas ✅ (7 dic 2026)
+- Hecho: barra Inicio · Noticias · (+) Agregar · Estante · Perfil. «Buscar» se une a «Agregar»: el botón del centro es una pestaña (la barra no se quita) con un muro de portadas que se mueve en 3 columnas (arriba, abajo, arriba); al tocar la búsqueda aparece «Escanear código de barras».
+- Hecho: Noticias (tipo Letterboxd Journal): artículos, listas rankeadas (ej. «Top 50 de 2026»), eventos (fecha, lugar, boletos) y noticias. Las escribe el equipo (`profiles.role` staff o curator) desde «Escribir»; borradores visibles solo para el equipo. Tabla `posts` con RLS.
+- Pendiente: comentarios y me gusta en publicaciones; subir imagen de portada (hoy es un enlace); que curadores invitados publiquen; aviso a seguidores cuando sale algo nuevo.
+- Arranque: si el cel se atora al revisar la sesión o el perfil, a los 12 s aparece «Volver a cargar» y a los 15 s la pantalla de «Reintentar».
+
 ## Fase 6 · Web pública y lanzamiento
 - Web de solo lectura para perfiles, colecciones y reseñas compartidas; enlaces universales.
 - Hosting sin letrero ni límite de créditos (Cloudflare Pages, Vercel o similar).
