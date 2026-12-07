@@ -15,7 +15,20 @@ export const GOOGLE_WEB_CLIENT_ID =
 // Flip to true once https://gatefoldapp.app is listed as an Authorized JavaScript
 // origin of the client in Google Cloud (until then Google answers 403 and the
 // welcome screen keeps the classic redirect button).
-export const GIS_READY = false;
+const GIS_DEFAULT = false;
+// Test it on a phone first: open /welcome?gis=1 (remembered for that tab; ?gis=0 turns it off).
+function gisReady() {
+  if (typeof window === 'undefined') return GIS_DEFAULT;
+  try {
+    const q = new URLSearchParams(window.location.search).get('gis');
+    if (q === '1' || q === '0') window.sessionStorage.setItem('gf_gis', q);
+    const saved = window.sessionStorage.getItem('gf_gis');
+    return saved ? saved === '1' : GIS_DEFAULT;
+  } catch {
+    return GIS_DEFAULT;
+  }
+}
+export const GIS_READY = gisReady();
 
 type Gis = {
   accounts: {

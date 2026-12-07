@@ -34,7 +34,9 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: avisos por correo (avisos@ → Gmail) de cada comentario de la beta y cada reporte, con «responder a» quien escribió.
 - Hecho: pantalla de Google publicada; sin cuentas de invitado en producción («Usar otra cuenta» en el registro).
 - Hecho: vista previa de enlaces (Open Graph) en /u, /album, /collection, /review, /post y /physical con un Worker (app/worker/index.js), imagen por defecto public/og.png.
-- Hecho: botón oficial de Google en la web (Google Identity Services): la ventana de Google dice gatefoldapp.app en vez de la dirección de Supabase. Requiere el origen https://gatefoldapp.app en el cliente web de Google Cloud.
+- Hecho: botón oficial de Google en la web (Google Identity Services): la ventana de Google dice gatefoldapp.app en vez de la dirección de Supabase. Orígenes ya agregados en Google Cloud. Se prueba con /welcome?gis=1; cuando funcione en un cel real, cambiar GIS_DEFAULT a true en GoogleWebButton.tsx.
+- Hecho: las funciones de triggers ya no se pueden llamar por la API (aviso de seguridad de Supabase).
+- Pendiente (rendimiento, con miles de usuarios): envolver auth.uid() en (select auth.uid()) en las políticas antiguas y juntar políticas permisivas duplicadas (avisos auth_rls_initplan y multiple_permissive_policies).
 - Hecho: errores automáticos sin servicios externos: tabla app_errors agrupada por huella, correo al equipo la primera vez que aparece cada error.
 - Hecho: plan gratuito de Supabase: ping diario desde el Worker (cron) para que el proyecto no se pause.
 - Pendiente: respaldos fuera de Supabase (el plan gratuito no los incluye): pg_dump semanal con GitHub Actions cuando haya usuarios reales; «Enviar como» en Gmail con Resend (opcional).
