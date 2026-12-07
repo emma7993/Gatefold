@@ -5,10 +5,11 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { BandcampLink } from '@/components/BandcampLink';
+import { bandcampUrl } from '@/components/Buy';
 import { Cover } from '@/components/Cover';
 import { EmptyState, Screen } from '@/components/ui';
 import { albumKey, openAlbum } from '@/lib/albums';
+import { openExternal } from '@/lib/platforms';
 import { supabase } from '@/lib/supabase';
 import type { ArtistPage, SearchResult } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
@@ -97,7 +98,12 @@ export default function ArtistScreen() {
         </View>
       ) : null}
 
-      <BandcampLink artist={artist.name} />
+      <View style={styles.chips}>
+        <Pressable testID="artist-bandcamp" onPress={() => openExternal(bandcampUrl(artist.name))} style={styles.linkChip} accessibilityRole="link">
+          <Text style={styles.linkText}>Bandcamp</Text>
+          <Ionicons name="search" size={13} color={colors.textMuted} />
+        </Pressable>
+      </View>
 
       {openError ? <Text style={[type.small, { color: colors.danger }]}>{t('search.importError')}</Text> : null}
       {sections.every(([, list]) => !list.length) ? <Text style={type.small}>{t('artist.empty')}</Text> : null}
@@ -161,4 +167,6 @@ const styles = StyleSheet.create({
   tile: { width: '47%', gap: 4 },
   tileLoading: { backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   tileTitle: { color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 4 },
+  linkChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
+  linkText: { color: colors.text, fontSize: 14, fontWeight: '600' },
 });

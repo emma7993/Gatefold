@@ -411,10 +411,9 @@ const en: Strings = {
     albumsTotal_other: '{{count}} records',
     thisYear: '{{count}} this year',
   },
-  bandcamp: {
-    album: 'Buy on Bandcamp',
-    artist: 'Find on Bandcamp',
-    hint: 'Support the artist directly: digital, vinyl, CD or cassette.',
+  buy: {
+    title: 'Buy',
+    hint: 'Digital, vinyl, CD or cassette · on {{store}}',
   },
   artist: {
     albums: 'Albums',

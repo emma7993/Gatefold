@@ -5,7 +5,7 @@ import { ActivityIndicator, Animated, Easing, Platform as RNPlatform, Pressable,
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { BandcampLink } from '@/components/BandcampLink';
+import { bandcampUrl, BuyButton, storesFor } from '@/components/Buy';
 import { Cover } from '@/components/Cover';
 import { Gatefold } from '@/components/Gatefold';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
@@ -15,7 +15,7 @@ import { Button, EmptyState, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { linksFor, openExternal } from '@/lib/platforms';
 import { supabase } from '@/lib/supabase';
-import type { AlbumDetail, AlbumLink, AlbumStats, Track } from '@/lib/types';
+import type { AlbumDetail, AlbumStats, Track } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
 const native = RNPlatform.OS !== 'web';
@@ -274,10 +274,11 @@ export default function AlbumScreen() {
         )}
         <View style={styles.platforms}>
           {others.map((l) => (
-            <PlatformChip key={l.platform} link={l} label={t(`platforms.${l.platform}`)} />
+            <PlatformChip key={l.platform} url={l.url} search={l.is_search_fallback} label={t(`platforms.${l.platform}`)} />
           ))}
+          <PlatformChip url={bandcampUrl(album.artist_credit, album.title)} search label="Bandcamp" />
         </View>
-        <BandcampLink artist={album.artist_credit} title={album.title} />
+        <BuyButton stores={storesFor(album.artist_credit, album.title)} />
       </View>
 
       {/* My listen */}
@@ -318,16 +319,16 @@ export default function AlbumScreen() {
   );
 }
 
-function PlatformChip({ link, label }: { link: AlbumLink; label: string }) {
+function PlatformChip({ url, search, label }: { url: string; search: boolean; label: string }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
-      onPress={() => openExternal(link.url)}
+      onPress={() => openExternal(url)}
       style={({ pressed }) => [styles.platformChip, pressed && { opacity: 0.7 }]}
     >
       <Text style={styles.platformText}>{label}</Text>
-      <Ionicons name={link.is_search_fallback ? 'search' : 'arrow-up-outline'} size={13} color={colors.textMuted} style={link.is_search_fallback ? undefined : { transform: [{ rotate: '45deg' }] }} />
+      <Ionicons name={search ? 'search' : 'arrow-up-outline'} size={13} color={colors.textMuted} style={search ? undefined : { transform: [{ rotate: '45deg' }] }} />
     </Pressable>
   );
 }

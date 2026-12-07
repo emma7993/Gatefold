@@ -417,10 +417,9 @@ const es = {
     albumsTotal_other: '{{count}} discos',
     thisYear: '{{count}} este año',
   },
-  bandcamp: {
-    album: 'Comprar en Bandcamp',
-    artist: 'Ver en Bandcamp',
-    hint: 'Apoya directo al artista: digital, vinilo, CD o casete.',
+  buy: {
+    title: 'Comprar',
+    hint: 'Digital, vinilo, CD o casete · en {{store}}',
   },
   artist: {
     albums: 'Álbumes',

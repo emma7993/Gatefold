@@ -33,7 +33,8 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Opcional: etiquetas finas de Last.fm (requiere clave de API).
 
 ## Bandcamp
-- Hecho (7 dic 2026): tarjeta «Comprar en Bandcamp» en cada disco y «Ver en Bandcamp» en cada artista (búsqueda en Bandcamp).
+- Hecho (7 dic 2026): Bandcamp es una plataforma más (chip junto a Spotify, Apple Music, etc. en cada disco, y chip en cada artista). Botón genérico «Comprar» en cada disco que por ahora lleva a Bandcamp.
+- Pendiente: que los artistas agreguen dónde venden su música (tienda propia, Bandcamp, discos físicos, etc.); el botón «Comprar» ya está hecho para recibir una lista de tiendas.
 - Pendiente: enlace exacto al disco en Bandcamp (búsqueda por artista + título; Bandcamp no tiene API pública abierta, revisar opciones: enlaces de búsqueda, datos que aporten los propios artistas, o acuerdos).
 - Priorizar Bandcamp en la sección de compra de discos físicos y digitales de artistas independientes.
 

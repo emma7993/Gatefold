@@ -11,23 +11,32 @@ export function bandcampUrl(artist: string, title?: string) {
   return `https://bandcamp.com/search?q=${q}&item_type=${title ? 'a' : 'b'}`;
 }
 
-/** "Apoya al artista": buy the record (digital or physical) on Bandcamp. */
-export function BandcampLink({ artist, title }: { artist: string; title?: string }) {
+/** Where a record can be bought. Today only Bandcamp; later, the artist's own stores. */
+export type Store = { name: string; url: string };
+
+export function storesFor(artist: string, title: string): Store[] {
+  return [{ name: 'Bandcamp', url: bandcampUrl(artist, title) }];
+}
+
+/** "Comprar": opens the store (one store → straight there). */
+export function BuyButton({ stores }: { stores: Store[] }) {
   const { t } = useTranslation();
+  const store = stores[0];
+  if (!store) return null;
   return (
     <Pressable
-      testID="bandcamp-link"
-      onPress={() => openExternal(bandcampUrl(artist, title))}
+      testID="buy-button"
+      onPress={() => openExternal(store.url)}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
       accessibilityRole="link"
-      accessibilityLabel={title ? t('bandcamp.album') : t('bandcamp.artist')}
+      accessibilityLabel={`${t('buy.title')} · ${store.name}`}
     >
       <View style={styles.icon}>
         <Ionicons name="bag-handle-outline" size={20} color={colors.accent} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.title}>{title ? t('bandcamp.album') : t('bandcamp.artist')}</Text>
-        <Text style={type.small}>{t('bandcamp.hint')}</Text>
+        <Text style={styles.title}>{t('buy.title')}</Text>
+        <Text style={type.small}>{t('buy.hint', { store: store.name })}</Text>
       </View>
       <Ionicons name="arrow-up-outline" size={16} color={colors.textMuted} style={{ transform: [{ rotate: '45deg' }] }} />
     </Pressable>
