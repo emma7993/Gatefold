@@ -13,7 +13,7 @@ import { colors, radius, space, type } from '@/theme';
 
 type Note = {
   id: number;
-  type: 'follow' | 'follow_request' | 'follow_accepted' | 'review_like' | 'review_comment' | 'collection_like' | 'share';
+  type: 'follow' | 'follow_request' | 'follow_accepted' | 'review_like' | 'review_comment' | 'collection_like' | 'share' | 'mention';
   subject_id: string | null;
   read_at: string | null;
   created_at: string;
@@ -40,7 +40,7 @@ export default function Notifications() {
       .limit(100)
       .returns<Note[]>();
     const list = data ?? [];
-    const reviewIds = [...new Set(list.filter((n) => n.type === 'review_like' || n.type === 'review_comment').map((n) => n.subject_id!))];
+    const reviewIds = [...new Set(list.filter((n) => n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention').map((n) => n.subject_id!))];
     const collectionIds = [...new Set(list.filter((n) => n.type === 'collection_like').map((n) => n.subject_id!))];
     const [{ data: revs }, { data: cols }] = await Promise.all([
       reviewIds.length ? supabase.from('reviews').select('id, album:albums(title, cover_thumb_url, cover_url)').in('id', reviewIds).returns<ReviewRef[]>() : Promise.resolve({ data: [] as ReviewRef[] }),
@@ -96,7 +96,7 @@ export default function Notifications() {
     if (sh?.kind === 'collection') return router.push({ pathname: '/collection/[id]', params: { id: sh.subject_id } });
     if (sh?.kind === 'shelf' && sh.title) return router.push({ pathname: '/physical/[username]', params: { username: sh.title } });
     if (sh?.kind === 'review') return router.push({ pathname: '/review/[id]', params: { id: sh.subject_id } });
-    if ((n.type === 'review_like' || n.type === 'review_comment') && n.subject_id) return router.push({ pathname: '/review/[id]', params: { id: n.subject_id } });
+    if ((n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention') && n.subject_id) return router.push({ pathname: '/review/[id]', params: { id: n.subject_id } });
     if (n.type === 'collection_like' && n.subject_id) return router.push({ pathname: '/collection/[id]', params: { id: n.subject_id } });
     if (n.actor?.username) router.push({ pathname: '/u/[username]', params: { username: n.actor.username } });
   }
@@ -150,7 +150,7 @@ export default function Notifications() {
             const detail =
               n.type === 'share' ? (share?.title ? t(`notifications.share_${share.kind}`, { title: share.title }) : t('notifications.share_plain')) :
               n.type === 'collection_like' ? (n.subject_id && collections[n.subject_id] ? t('notifications.collection_like', { title: collections[n.subject_id] }) : t('notifications.collection_like_plain'))
-              : n.type === 'review_like' || n.type === 'review_comment' ? (review?.album?.title ? t(`notifications.${n.type}`, { title: review.album.title }) : t(`notifications.${n.type}_plain`))
+              : n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention' ? (review?.album?.title ? t(`notifications.${n.type}`, { title: review.album.title }) : t(`notifications.${n.type}_plain`))
               : t(`notifications.${n.type}`);
             return (
               <Pressable key={n.id} onPress={() => open(n)} style={[styles.row, !n.read_at && styles.unread]} accessibilityRole="button" testID={`note-${n.id}`}>

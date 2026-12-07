@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AlbumPicker } from '@/components/AlbumPicker';
 import { Cover } from '@/components/Cover';
+import { MentionSuggestions } from '@/components/Mentions';
 import { StarsInput } from '@/components/Stars';
 import { Button, Field, Screen, ToggleRow } from '@/components/ui';
 import { albumKey, ensureAlbumId, localDate } from '@/lib/albums';
@@ -262,6 +263,7 @@ export default function AddToCollection() {
                     <StarsInput value={rating} onChange={setRating} />
                   </View>
                   <Field testID="review-input" label={t('log.review')} value={review} onChangeText={setReview} placeholder={t('log.reviewPlaceholder')} multiline maxLength={10000} />
+                  <MentionSuggestions text={review} onPick={setReview} />
                     <View style={{ gap: space.sm }}>
                       <ToggleRow label={t('add.diary')} hint={t('add.diaryHint')} value={logDiary} onValueChange={setLogDiary} />
                       {logDiary ? (

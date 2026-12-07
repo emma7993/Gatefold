@@ -14,7 +14,8 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: «Enviar a un amigo» (disco, colección, reseña o colección física a quien sigues, con mensaje; llega como notificación) y switch «Colección pública» en la colección, al crearla en Estante y en la hoja de agregar.
 - Hecho: «Físicos» ahora es «Colección física», con página propia, switch de pública y envío; las colecciones se ven como un estante (discos sobre repisas).
 - Hecho: bloquear y reportar (perfiles, reseñas, comentarios, colecciones), cuentas bloqueadas en Ajustes, bandeja `reports_inbox` para el equipo.
-- Pendiente: notificaciones push (con la app nativa), menciones @.
+- Hecho: menciones @ en reseñas y comentarios (sugerencias al escribir, enlace al perfil, notificación; respeta cuentas privadas y bloqueos).
+- Pendiente: notificaciones push (con la app nativa).
 
 ## Fase 6 · Web pública y lanzamiento
 - Web de solo lectura para perfiles, colecciones y reseñas compartidas; enlaces universales.
@@ -32,7 +33,8 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Opcional: etiquetas finas de Last.fm (requiere clave de API).
 
 ## Bandcamp
-- Enlace «Escuchar / comprar en Bandcamp» en cada disco y artista independiente (búsqueda por artista + título; Bandcamp no tiene API pública abierta, revisar opciones: enlaces de búsqueda, datos que aporten los propios artistas, o acuerdos).
+- Hecho (7 dic 2026): tarjeta «Comprar en Bandcamp» en cada disco y «Ver en Bandcamp» en cada artista (búsqueda en Bandcamp).
+- Pendiente: enlace exacto al disco en Bandcamp (búsqueda por artista + título; Bandcamp no tiene API pública abierta, revisar opciones: enlaces de búsqueda, datos que aporten los propios artistas, o acuerdos).
 - Priorizar Bandcamp en la sección de compra de discos físicos y digitales de artistas independientes.
 
 ## Eventos y noticias (pestaña nueva)

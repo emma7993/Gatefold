@@ -5,6 +5,7 @@ import { ActivityIndicator, Animated, Easing, Platform as RNPlatform, Pressable,
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { BandcampLink } from '@/components/BandcampLink';
 import { Cover } from '@/components/Cover';
 import { Gatefold } from '@/components/Gatefold';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
@@ -276,6 +277,7 @@ export default function AlbumScreen() {
             <PlatformChip key={l.platform} link={l} label={t(`platforms.${l.platform}`)} />
           ))}
         </View>
+        <BandcampLink artist={album.artist_credit} title={album.title} />
       </View>
 
       {/* My listen */}

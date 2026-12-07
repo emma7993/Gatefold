@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { BandcampLink } from '@/components/BandcampLink';
 import { Cover } from '@/components/Cover';
 import { EmptyState, Screen } from '@/components/ui';
 import { albumKey, openAlbum } from '@/lib/albums';
@@ -95,6 +96,8 @@ export default function ArtistScreen() {
           ))}
         </View>
       ) : null}
+
+      <BandcampLink artist={artist.name} />
 
       {openError ? <Text style={[type.small, { color: colors.danger }]}>{t('search.importError')}</Text> : null}
       {sections.every(([, list]) => !list.length) ? <Text style={type.small}>{t('artist.empty')}</Text> : null}

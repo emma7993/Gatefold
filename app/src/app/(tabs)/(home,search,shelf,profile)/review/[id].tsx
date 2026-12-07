@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Avatar } from '@/components/Avatar';
+import { MentionSuggestions, MentionText } from '@/components/Mentions';
 import { ReportSheet, type ReportTarget } from '@/components/ReportSheet';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
 import { EmptyState, Screen } from '@/components/ui';
@@ -128,7 +129,7 @@ export default function ReviewScreen() {
               <Text style={styles.meta}>
                 <Text style={styles.name}>{c.author?.display_name || `@${c.author?.username}`}</Text> · {timeAgo(c.created_at, i18n.language)}
               </Text>
-              <Text style={styles.body}>{c.body}</Text>
+              <MentionText style={styles.body} text={c.body} />
             </View>
             {me && (c.user_id === me || review.user_id === me) ? (
               <Pressable onPress={() => remove(c)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('reviews.deleteComment')}>
@@ -144,6 +145,7 @@ export default function ReviewScreen() {
         ))}
 
         {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
+        {me ? <MentionSuggestions text={draft} onPick={setDraft} /> : null}
         {me ? (
           <View style={styles.composer}>
             <TextInput

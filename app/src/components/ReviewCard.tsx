@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Avatar } from '@/components/Avatar';
 import { Cover } from '@/components/Cover';
+import { MentionText } from '@/components/Mentions';
 import { Stars } from '@/components/Stars';
 import { colors, radius, space, type } from '@/theme';
 
@@ -84,7 +85,7 @@ export function ReviewCard({
       </View>
 
       <Pressable disabled={full} onPress={() => router.push({ pathname: '/review/[id]', params: { id: review.id } })} accessibilityRole={full ? undefined : 'button'}>
-        <Text style={styles.body}>{body}</Text>
+        <MentionText style={styles.body} text={body} />
       </Pressable>
       {long ? (
         <Pressable onPress={() => setExpanded(!expanded)} hitSlop={8} accessibilityRole="button">
