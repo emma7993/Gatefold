@@ -3,7 +3,7 @@
 export const LEGAL = {
   responsable: 'Jesús Emmanuel Díaz Ortiz',
   domicilio: 'Av. Carlos Lazo 100, Santa Fe, La Loma, Álvaro Obregón, 01389, Ciudad de México, México',
-  correo: 'gatefold.app@gmail.com',
+  correo: 'privacidad@gatefoldapp.app',
   actualizado: '7 de diciembre de 2026',
 };
 

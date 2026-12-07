@@ -22,7 +22,8 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: borrador de Aviso de privacidad y Términos en la app (/legal/privacy, /legal/terms); faltan datos del responsable y revisión legal.
 - Hecho: pantalla de error con «Enviar reporte del error».
 - Hecho: dominio gatefoldapp.app (Workers, www → raíz, Supabase Site URL; la dirección vieja pasa la sesión al dominio nuevo).
-- Pendiente: SMTP (Resend), pantalla de consentimiento de Google publicada.
+- Hecho: correos hola@ y privacidad@gatefoldapp.app (Cloudflare Email Routing → Gmail), Resend como SMTP de Supabase (no-responder@), plantillas en español.
+- Pendiente: publicar la pantalla de Google (Público → Publicar app), «Enviar como» en Gmail con Resend.
 
 ## Recomendaciones · etapa 2 (cuando haya más usuarios)
 - **«A quienes les gustó esto, también les gustó…»**: filtrado colaborativo con calificaciones y colecciones de la comunidad (funciona bien desde unos cientos de usuarios activos; sembrar curadores en la beta).
