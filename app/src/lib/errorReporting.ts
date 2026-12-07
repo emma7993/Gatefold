@@ -9,7 +9,7 @@ import { supabase } from './supabase';
 
 const seen = new Set<string>(); // once per error per session
 // Noise that isn't a bug in the app (bad signal, browser quirks, extensions).
-const IGNORE = /ResizeObserver loop|Failed to fetch|NetworkError|Load failed|network request failed|AbortError|The operation was aborted|chrome-extension:|moz-extension:|safari-extension:/i;
+const IGNORE = /ResizeObserver loop|Failed to fetch|NetworkError|Load failed|network request failed|AbortError|The operation was aborted|Script error\.|gis is not defined|accounts\.google\.com|gstatic\.com|chrome-extension:|moz-extension:|safari-extension:/i;
 
 export function reportError(error: unknown, extra?: { screen?: string }) {
   try {

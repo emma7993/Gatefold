@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { isAppleAvailable, isGoogleConfigured, isGuestEnabled, signInAsGuest, signInWithApple, signInWithGoogle } from '@/auth/signIn';
 import { Button, Screen } from '@/components/ui';
 import { Gatefold } from '@/components/Gatefold';
-import { GoogleWebButton } from '@/components/GoogleWebButton';
+import { GIS_READY, GoogleWebButton } from '@/components/GoogleWebButton';
 import { friendlyError } from '@/lib/errors';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -80,7 +80,7 @@ export default function Welcome() {
           />
         ) : null}
 
-        {isGoogleConfigured && Platform.OS === 'web' && !gisFailed ? (
+        {isGoogleConfigured && Platform.OS === 'web' && GIS_READY && !gisFailed ? (
           <>
             <GoogleWebButton onError={onGisError} locale={i18n.language} />
             <Text style={[type.small, styles.fallback]} onPress={onGoogle} accessibilityRole="link" testID="google-fallback">

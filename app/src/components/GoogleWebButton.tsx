@@ -12,6 +12,11 @@ import { supabase } from '@/lib/supabase';
 export const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '984423935248-kts4rnih1vghb2ainh9v77vt4rh0v3ao.apps.googleusercontent.com';
 
+// Flip to true once https://gatefoldapp.app is listed as an Authorized JavaScript
+// origin of the client in Google Cloud (until then Google answers 403 and the
+// welcome screen keeps the classic redirect button).
+export const GIS_READY = false;
+
 type Gis = {
   accounts: {
     id: {
