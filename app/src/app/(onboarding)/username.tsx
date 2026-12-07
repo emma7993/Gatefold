@@ -16,7 +16,7 @@ type Availability = 'idle' | 'checking' | 'available' | 'unavailable';
 
 export default function UsernameStep() {
   const { t } = useTranslation();
-  const { profile, refreshProfile } = useAuth();
+  const { profile, refreshProfile, signOut } = useAuth();
   const [username, setUsername] = useState(profile?.username ?? '');
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
   const [availability, setAvailability] = useState<Availability>('idle');
@@ -96,6 +96,8 @@ export default function UsernameStep() {
         />
 
         <Button label={t('common.continue')} onPress={save} loading={saving} disabled={availability !== 'available'} />
+        {/* A way back to the welcome screen (another account, Google, email). */}
+        <Button testID="onboarding-other-account" variant="ghost" label={t('onboarding.otherAccount')} onPress={signOut} />
       </Screen>
     </KeyboardAvoidingView>
   );

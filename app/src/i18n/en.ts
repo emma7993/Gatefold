@@ -22,6 +22,7 @@ const en: Strings = {
     notConfigured: 'Supabase is not connected (.env.local). See app/README.md.',
   },
   onboarding: {
+    otherAccount: 'Use another account',
     usernameTitle: 'Pick your username',
     usernameHint: "That's how people find you: @{{name}}",
     usernamePlaceholder: 'your_name',

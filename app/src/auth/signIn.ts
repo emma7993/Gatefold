@@ -4,7 +4,12 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
-export const isGuestEnabled = process.env.EXPO_PUBLIC_ENABLE_GUEST === '1';
+// Guest accounts are for testing only: never offered on the public website,
+// even if the build variable is left on.
+const PUBLIC_HOSTS = ['gatefoldapp.app', 'www.gatefoldapp.app', 'gatefold.emma-7993.workers.dev'];
+export const isGuestEnabled =
+  process.env.EXPO_PUBLIC_ENABLE_GUEST === '1' &&
+  !(Platform.OS === 'web' && typeof window !== 'undefined' && PUBLIC_HOSTS.includes(window.location.hostname));
 
 // Test builds only: a throwaway account with no email (Supabase anonymous sign-in).
 export async function signInAsGuest() {

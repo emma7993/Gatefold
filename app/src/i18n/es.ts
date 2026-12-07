@@ -28,6 +28,7 @@ const es = {
     notConfigured: 'Falta conectar Supabase (.env.local). Revisa app/README.md.',
   },
   onboarding: {
+    otherAccount: 'Usar otra cuenta',
     usernameTitle: 'Elige tu nombre de usuario',
     usernameHint: 'Así te van a encontrar: @{{name}}',
     usernamePlaceholder: 'tu_nombre',
