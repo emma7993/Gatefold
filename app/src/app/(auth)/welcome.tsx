@@ -1,19 +1,27 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { isAppleAvailable, isGoogleConfigured, isGuestEnabled, signInAsGuest, signInWithApple, signInWithGoogle } from '@/auth/signIn';
 import { Button, Screen } from '@/components/ui';
 import { Gatefold } from '@/components/Gatefold';
+import { GoogleWebButton } from '@/components/GoogleWebButton';
 import { friendlyError } from '@/lib/errors';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
 
 export default function Welcome() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Web: Google's own button; the classic redirect stays as a fallback.
+  const [gisFailed, setGisFailed] = useState(false);
+  const onGisError = useCallback((e: unknown) => {
+    const msg = (e as { message?: string })?.message ?? '';
+    if (msg === 'gis') setGisFailed(true);
+    else Alert.alert(friendlyError(e));
+  }, []);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [busy, setBusy] = useState<'google' | 'guest' | null>(null);
 
@@ -72,7 +80,14 @@ export default function Welcome() {
           />
         ) : null}
 
-        {isGoogleConfigured ? (
+        {isGoogleConfigured && Platform.OS === 'web' && !gisFailed ? (
+          <>
+            <GoogleWebButton onError={onGisError} locale={i18n.language} />
+            <Text style={[type.small, styles.fallback]} onPress={onGoogle} accessibilityRole="link" testID="google-fallback">
+              {t('auth.googleFallback')}
+            </Text>
+          </>
+        ) : isGoogleConfigured ? (
           <Button
             variant="secondary"
             label={t('auth.withGoogle')}
@@ -118,6 +133,7 @@ const styles = StyleSheet.create({
   actions: { gap: space.md, paddingBottom: space.lg, width: '100%', maxWidth: 420, alignSelf: 'center' },
   appleButton: { height: 52, width: '100%' },
   legal: { textAlign: 'center', marginTop: space.xs },
+  fallback: { textAlign: 'center', color: colors.textFaint, marginTop: -space.xs },
   link: { color: colors.accent, textDecorationLine: 'underline' },
   warning: { color: colors.star, textAlign: 'center', fontSize: 13 },
 });

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthProvider';
 import { Cover } from '@/components/Cover';
 import { MentionText } from '@/components/Mentions';
+import { PostSocial } from '@/components/PostSocial';
 import { Button, EmptyState } from '@/components/ui';
 import { albumsInOrder, formatDay, isPublished, POST_SELECT, type Post, type PostAlbum } from '@/lib/news';
 import { openExternal } from '@/lib/platforms';
@@ -134,6 +135,8 @@ export default function PostPage() {
           ))}
         </View>
       ) : null}
+
+      <PostSocial postId={post.id} likesCount={post.likes_count} published={isPublished(post)} />
     </ScrollView>
   );
 }

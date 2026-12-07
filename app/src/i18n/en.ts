@@ -3,6 +3,7 @@ import type { Strings } from './es';
 const en: Strings = {
   common: { done: 'Done', continue: 'Continue', save: 'Save', cancel: 'Cancel', back: 'Back', loading: 'Loading…', soon: 'Coming soon' },
   auth: {
+    googleFallback: 'Not opening? Sign in with Google another way',
     legalPrefix: 'By continuing you accept the',
     legalAnd: 'and the',
     tagline: 'Open the whole record. Rate it, collect it, share it.',
@@ -124,6 +125,10 @@ const en: Strings = {
     records_one: '{{count}} record',
     records_other: '{{count}} records',
     ranking: 'The list',
+    like: 'Like',
+    likes_one: '{{count}} like',
+    likes_other: '{{count}} likes',
+    noComments: 'Be the first to comment.',
     eventMore: 'More info and tickets',
     editor: {
       kind: 'Type',
@@ -146,7 +151,10 @@ const en: Strings = {
       searchAlbum: 'Search a record to add…',
       removeAlbum: 'Remove record',
       cover: 'Cover image (optional)',
-      coverHint: 'An https link to an image. Without one we use the first record’s cover.',
+      coverHint: 'Without one we use the first record’s cover.',
+      coverUpload: 'Upload image',
+      coverChange: 'Change image',
+      coverRemove: 'Remove',
       publish: 'Publish',
       update: 'Save changes',
       saveDraft: 'Save draft',

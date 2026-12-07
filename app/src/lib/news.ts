@@ -16,13 +16,15 @@ export type Post = {
   event_url: string | null;
   published_at: string | null;
   updated_at: string;
+  likes_count: number;
+  comments_count: number;
   author: { username: string | null; display_name: string | null } | null;
 };
 
 export type PostAlbum = { id: string; title: string; artist_credit: string; cover_url: string | null; cover_thumb_url: string | null; release_date: string | null };
 
 export const POST_SELECT =
-  'id, kind, title, dek, body, cover_url, album_ids, event_starts_at, event_place, event_url, published_at, updated_at, author:profiles!posts_author_id_fkey(username, display_name)';
+  'id, kind, title, dek, body, cover_url, album_ids, event_starts_at, event_place, event_url, published_at, updated_at, likes_count, comments_count, author:profiles!posts_author_id_fkey(username, display_name)';
 
 /** Albums by id, in the order given (a list's ranking). */
 export async function albumsInOrder(ids: string[]): Promise<PostAlbum[]> {

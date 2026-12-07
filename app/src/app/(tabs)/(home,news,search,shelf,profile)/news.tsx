@@ -91,6 +91,7 @@ function PostCard({ post, albums, big }: { post: Post; albums: Map<string, PostA
     post.kind === 'event' && post.event_starts_at ? formatDay(post.event_starts_at) : post.published_at ? formatDay(post.published_at) : null,
     post.kind === 'list' && post.album_ids.length ? t('news.records', { count: post.album_ids.length }) : null,
   ].filter(Boolean);
+  const social = [post.likes_count ? `♥ ${post.likes_count}` : null, post.comments_count ? t('reviews.comments', { count: post.comments_count }) : null].filter(Boolean);
 
   const image =
     mosaic.length === 4 ? (
@@ -131,6 +132,7 @@ function PostCard({ post, albums, big }: { post: Post; albums: Map<string, PostA
             {post.dek}
           </Text>
         ) : null}
+        {social.length ? <Text style={[type.small, { color: colors.textFaint }]}>{social.join(' · ')}</Text> : null}
       </View>
     </Pressable>
   );

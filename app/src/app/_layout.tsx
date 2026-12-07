@@ -11,12 +11,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { Gatefold } from '@/components/Gatefold';
 import { Button } from '@/components/ui';
+import { installErrorReporting } from '@/lib/errorReporting';
 import { colors, space, type } from '@/theme';
 
 // A crashed screen shows a friendly page (retry / report) instead of going blank.
 export { ErrorScreen as ErrorBoundary } from '@/components/ErrorScreen';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+installErrorReporting();
 
 const navTheme = {
   ...DarkTheme,

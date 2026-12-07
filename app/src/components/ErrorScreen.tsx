@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import i18n from '@/i18n';
+import { reportError } from '@/lib/errorReporting';
 import { supabase } from '@/lib/supabase';
 import { colors, space, type } from '@/theme';
 
@@ -18,6 +19,8 @@ import { colors, space, type } from '@/theme';
 export function ErrorScreen({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   const t = i18n.t.bind(i18n);
   const [sent, setSent] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  // The team hears about every crash automatically; the button adds a note from the person.
+  useEffect(() => reportError(error), [error]);
 
   async function report() {
     setSent('sending');

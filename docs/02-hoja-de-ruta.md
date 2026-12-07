@@ -20,7 +20,8 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 ## Pestañas nuevas ✅ (7 dic 2026)
 - Hecho: barra Inicio · Noticias · (+) Agregar · Estante · Perfil. «Buscar» se une a «Agregar»: el botón del centro es una pestaña (la barra no se quita) con un muro de portadas que se mueve en 3 columnas (arriba, abajo, arriba); al tocar la búsqueda aparece «Escanear código de barras».
 - Hecho: Noticias (tipo Letterboxd Journal): artículos, listas rankeadas (ej. «Top 50 de 2026»), eventos (fecha, lugar, boletos) y noticias. Las escribe el equipo (`profiles.role` staff o curator) desde «Escribir»; borradores visibles solo para el equipo. Tabla `posts` con RLS.
-- Pendiente: comentarios y me gusta en publicaciones; subir imagen de portada (hoy es un enlace); que curadores invitados publiquen; aviso a seguidores cuando sale algo nuevo.
+- Hecho: me gusta y comentarios en publicaciones (el equipo modera), subir imagen de portada (bucket post-covers).
+- Pendiente: que curadores invitados publiquen; aviso a seguidores cuando sale algo nuevo; notificar menciones en comentarios de publicaciones.
 - Arranque: si el cel se atora al revisar la sesión o el perfil, a los 12 s aparece «Volver a cargar» y a los 15 s la pantalla de «Reintentar».
 
 ## Fase 6 · Web pública y lanzamiento
@@ -31,7 +32,12 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: dominio gatefoldapp.app (Workers, www → raíz, Supabase Site URL; la dirección vieja pasa la sesión al dominio nuevo).
 - Hecho: correos hola@ y privacidad@gatefoldapp.app (Cloudflare Email Routing → Gmail), Resend como SMTP de Supabase (no-responder@), plantillas en español.
 - Hecho: avisos por correo (avisos@ → Gmail) de cada comentario de la beta y cada reporte, con «responder a» quien escribió.
-- Pendiente: publicar la pantalla de Google (Público → Publicar app), «Enviar como» en Gmail con Resend.
+- Hecho: pantalla de Google publicada; sin cuentas de invitado en producción («Usar otra cuenta» en el registro).
+- Hecho: vista previa de enlaces (Open Graph) en /u, /album, /collection, /review, /post y /physical con un Worker (app/worker/index.js), imagen por defecto public/og.png.
+- Hecho: botón oficial de Google en la web (Google Identity Services): la ventana de Google dice gatefoldapp.app en vez de la dirección de Supabase. Requiere el origen https://gatefoldapp.app en el cliente web de Google Cloud.
+- Hecho: errores automáticos sin servicios externos: tabla app_errors agrupada por huella, correo al equipo la primera vez que aparece cada error.
+- Hecho: plan gratuito de Supabase: ping diario desde el Worker (cron) para que el proyecto no se pause.
+- Pendiente: respaldos fuera de Supabase (el plan gratuito no los incluye): pg_dump semanal con GitHub Actions cuando haya usuarios reales; «Enviar como» en Gmail con Resend (opcional).
 
 ## Recomendaciones · etapa 2 (cuando haya más usuarios)
 - **«A quienes les gustó esto, también les gustó…»**: filtrado colaborativo con calificaciones y colecciones de la comunidad (funciona bien desde unos cientos de usuarios activos; sembrar curadores en la beta).

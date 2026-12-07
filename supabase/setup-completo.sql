@@ -2404,3 +2404,202 @@ create policy "posts: team deletes" on public.posts
 grant select on public.posts to anon, authenticated;
 grant insert, update, delete on public.posts to authenticated;
 grant all on public.posts to service_role;
+
+-- ===== 20261207000400_post_social.sql =====
+-- Gatefold · Noticias: likes and comments on posts, and uploaded cover images.
+
+alter table public.posts
+  add column if not exists likes_count    integer not null default 0,
+  add column if not exists comments_count integer not null default 0;
+
+-- Readers can't touch the counters (only the triggers below do).
+revoke update on public.posts from authenticated;
+grant update (kind, title, dek, body, cover_url, album_ids, event_starts_at, event_place, event_url, published_at)
+  on public.posts to authenticated;
+
+create table if not exists public.post_likes (
+  post_id    uuid not null references public.posts on delete cascade,
+  user_id    uuid not null references public.profiles on delete cascade default auth.uid(),
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+create index if not exists post_likes_user on public.post_likes (user_id);
+
+create table if not exists public.post_comments (
+  id         uuid primary key default gen_random_uuid(),
+  post_id    uuid not null references public.posts on delete cascade,
+  user_id    uuid not null references public.profiles on delete cascade default auth.uid(),
+  body       text not null check (char_length(btrim(body)) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists post_comments_post on public.post_comments (post_id, created_at);
+create index if not exists post_comments_user on public.post_comments (user_id);
+
+create or replace function public.post_counters()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  delta integer := case when tg_op = 'INSERT' then 1 else -1 end;
+  target uuid := coalesce(new.post_id, old.post_id);
+begin
+  if tg_table_name = 'post_likes' then
+    update public.posts set likes_count = greatest(likes_count + delta, 0) where id = target;
+  else
+    update public.posts set comments_count = greatest(comments_count + delta, 0) where id = target;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists post_likes_count on public.post_likes;
+create trigger post_likes_count after insert or delete on public.post_likes
+for each row execute function public.post_counters();
+drop trigger if exists post_comments_count on public.post_comments;
+create trigger post_comments_count after insert or delete on public.post_comments
+for each row execute function public.post_counters();
+
+alter table public.post_likes enable row level security;
+alter table public.post_comments enable row level security;
+
+-- A post is "visible" when the posts policy lets you read it (published, or you're the team).
+drop policy if exists "post_likes: visible" on public.post_likes;
+create policy "post_likes: visible" on public.post_likes
+  for select to anon, authenticated
+  using (exists (select 1 from public.posts p where p.id = post_id));
+drop policy if exists "post_likes: like what you can see" on public.post_likes;
+create policy "post_likes: like what you can see" on public.post_likes
+  for insert to authenticated
+  with check (user_id = (select auth.uid()) and exists (select 1 from public.posts p where p.id = post_id));
+drop policy if exists "post_likes: unlike" on public.post_likes;
+create policy "post_likes: unlike" on public.post_likes
+  for delete to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "post_comments: visible" on public.post_comments;
+create policy "post_comments: visible" on public.post_comments
+  for select to anon, authenticated
+  using (
+    exists (select 1 from public.posts p where p.id = post_id)
+    and not public.is_blocked_between((select auth.uid()), user_id)
+  );
+drop policy if exists "post_comments: comment what you can see" on public.post_comments;
+create policy "post_comments: comment what you can see" on public.post_comments
+  for insert to authenticated
+  with check (user_id = (select auth.uid()) and exists (select 1 from public.posts p where p.id = post_id));
+-- Authors delete their own comments; the team moderates any.
+drop policy if exists "post_comments: delete" on public.post_comments;
+create policy "post_comments: delete" on public.post_comments
+  for delete to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_staff()));
+
+grant select on public.post_likes, public.post_comments to anon, authenticated;
+grant insert, delete on public.post_likes, public.post_comments to authenticated;
+grant all on public.post_likes, public.post_comments to service_role;
+
+-- Uploaded covers: public read, only the team writes (folder = uploader's id).
+do $$
+begin
+  if not exists (select 1 from information_schema.schemata where schema_name = 'storage') then
+    raise notice 'storage schema not present, skipping post-covers bucket';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('post-covers', 'post-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+  on conflict (id) do nothing;
+
+  execute 'drop policy if exists "post-covers: public read" on storage.objects';
+  execute $p$
+    create policy "post-covers: public read" on storage.objects
+      for select using (bucket_id = 'post-covers')
+  $p$;
+  execute 'drop policy if exists "post-covers: team uploads" on storage.objects';
+  execute $p$
+    create policy "post-covers: team uploads" on storage.objects
+      for insert to authenticated
+      with check (bucket_id = 'post-covers' and (select public.is_staff())
+                  and (storage.foldername(name))[1] = (select auth.uid())::text)
+  $p$;
+  execute 'drop policy if exists "post-covers: team deletes" on storage.objects';
+  execute $p$
+    create policy "post-covers: team deletes" on storage.objects
+      for delete to authenticated
+      using (bucket_id = 'post-covers' and (select public.is_staff()))
+  $p$;
+end $$;
+
+-- ===== 20261207000500_app_errors.sql =====
+-- Gatefold · automatic error reports (a free, in-house alternative to Sentry).
+-- The app calls log_app_error() when something breaks. The same error is
+-- grouped by a fingerprint and counted; the team gets ONE email the first
+-- time each error appears (through notify_team → team-notify).
+
+create table if not exists public.app_errors (
+  fingerprint   text primary key,
+  message       text not null,
+  stack         text,
+  screen        text,
+  platform      text,
+  app_version   text,
+  last_user_id  uuid references public.profiles (id) on delete set null,
+  occurrences   integer not null default 1,
+  first_seen    timestamptz not null default now(),
+  last_seen     timestamptz not null default now()
+);
+create index if not exists app_errors_last_seen on public.app_errors (last_seen desc);
+create index if not exists app_errors_last_user on public.app_errors (last_user_id);
+
+alter table public.app_errors enable row level security;
+-- Only the team reads them in the app; writes go through the function below.
+drop policy if exists "app_errors: team reads" on public.app_errors;
+create policy "app_errors: team reads" on public.app_errors
+  for select to authenticated using ((select public.is_staff()));
+grant select on public.app_errors to authenticated;
+grant all on public.app_errors to service_role;
+
+create or replace function public.log_app_error(
+  p_message text,
+  p_stack text default null,
+  p_screen text default null,
+  p_platform text default null,
+  p_app_version text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  msg text := left(coalesce(nullif(btrim(p_message), ''), 'Error sin mensaje'), 500);
+  -- Same message + same top frame = same error (line numbers in bundles change per release, that's fine).
+  fp text := md5(msg || '|' || coalesce(split_part(coalesce(p_stack, ''), E'\n', 2), ''));
+begin
+  if (select auth.uid()) is null then
+    return;
+  end if;
+  update public.app_errors
+     set occurrences = occurrences + 1, last_seen = now(), last_user_id = (select auth.uid()),
+         screen = coalesce(left(p_screen, 200), screen)
+   where fingerprint = fp;
+  if found then
+    return;
+  end if;
+  -- Flood guard: at most 30 new distinct errors per hour (so at most 30 emails).
+  if (select count(*) from public.app_errors where first_seen > now() - interval '1 hour') >= 30 then
+    return;
+  end if;
+  insert into public.app_errors (fingerprint, message, stack, screen, platform, app_version, last_user_id)
+  values (fp, msg, left(p_stack, 4000), left(p_screen, 200), left(p_platform, 100), left(p_app_version, 50), (select auth.uid()))
+  on conflict (fingerprint) do update set occurrences = public.app_errors.occurrences + 1, last_seen = now();
+end;
+$$;
+
+revoke all on function public.log_app_error(text, text, text, text, text) from public, anon;
+grant execute on function public.log_app_error(text, text, text, text, text) to authenticated;
+
+drop trigger if exists app_errors_notify on public.app_errors;
+create trigger app_errors_notify after insert on public.app_errors
+for each row execute function public.notify_team();

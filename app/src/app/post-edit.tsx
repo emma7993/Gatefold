@@ -5,6 +5,9 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { Image } from 'expo-image';
+
+import { useAuth } from '@/auth/AuthProvider';
 import { Cover } from '@/components/Cover';
 import { ReorderList } from '@/components/ReorderList';
 import { Button, Field } from '@/components/ui';
@@ -13,6 +16,7 @@ import { confirmAction } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
 import { albumsInOrder, isPublished, POST_KINDS, POST_SELECT, type Post, type PostAlbum, type PostKind } from '@/lib/news';
 import { supabase } from '@/lib/supabase';
+import { pickAndUploadImage } from '@/lib/upload';
 import type { SearchAll, SearchResult } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
 
@@ -35,6 +39,22 @@ export default function PostEdit() {
   const [albums, setAlbums] = useState<Picked[]>([]);
   const [saving, setSaving] = useState<'publish' | 'draft' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const { session } = useAuth();
+
+  const uploadCover = async () => {
+    if (!session) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const url = await pickAndUploadImage('post-covers', session.user.id);
+      if (url) setCoverUrl(url);
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -65,7 +85,7 @@ export default function PostEdit() {
     if (!title.trim()) return setError(t('news.editor.titleRequired'));
     const starts = when.trim() ? fromLocalInput(when) : null;
     if (when.trim() && !starts) return setError(t('news.editor.badDate'));
-    for (const u of [coverUrl, eventUrl]) if (u.trim() && !/^https:\/\//.test(u.trim())) return setError(t('news.editor.badUrl'));
+    if (eventUrl.trim() && !/^https:\/\//.test(eventUrl.trim())) return setError(t('news.editor.badUrl'));
     setSaving(publish ? 'publish' : 'draft');
     const row = {
       kind,
@@ -167,7 +187,21 @@ export default function PostEdit() {
               <AlbumPicker onPick={(a) => setAlbums((list) => (list.some((x) => x.id === a.id) ? list : [...list, a]))} />
             </View>
 
-            <Field label={t('news.editor.cover')} hint={t('news.editor.coverHint')} value={coverUrl} onChangeText={setCoverUrl} placeholder="https://" autoCapitalize="none" keyboardType="url" />
+            <View style={{ gap: space.sm }}>
+              <Text style={type.label}>{t('news.editor.cover')}</Text>
+              {coverUrl ? <Image source={{ uri: coverUrl }} style={styles.coverPreview} contentFit="cover" /> : null}
+              <View style={{ flexDirection: 'row', gap: space.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Button testID="post-cover-upload" variant="secondary" label={coverUrl ? t('news.editor.coverChange') : t('news.editor.coverUpload')} onPress={uploadCover} loading={uploading} icon={<Ionicons name="image-outline" size={18} color={colors.text} />} />
+                </View>
+                {coverUrl ? (
+                  <View style={{ flex: 1 }}>
+                    <Button variant="ghost" label={t('news.editor.coverRemove')} onPress={() => setCoverUrl('')} />
+                  </View>
+                ) : null}
+              </View>
+              <Text style={type.small}>{t('news.editor.coverHint')}</Text>
+            </View>
 
             {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
             <Button testID="post-publish" label={wasPublished ? t('news.editor.update') : t('news.editor.publish')} onPress={() => save(true)} loading={saving === 'publish'} disabled={Boolean(saving)} />
@@ -246,6 +280,7 @@ const styles = StyleSheet.create({
   chipText: { color: colors.text, fontWeight: '600', fontSize: 13 },
   box: { gap: space.md, backgroundColor: colors.inner, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.innerLine },
   pickedRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 4, backgroundColor: colors.bg },
+  coverPreview: { width: '100%', aspectRatio: 16 / 10, borderRadius: radius.md, backgroundColor: colors.surface },
   rank: { color: colors.textMuted, fontWeight: '800', width: 24, textAlign: 'right' },
   rowTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
 });

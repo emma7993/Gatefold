@@ -6,8 +6,20 @@
   "compatibility_date": "2026-12-01",
   // Before deploying: avoid "@" in asset paths (Cloudflare redirect loop on icon fonts).
   "build": { "command": "node scripts/fix-web-assets.mjs dist" },
+  // Adds link previews (Open Graph) to shared pages; see worker/index.js.
+  "main": "./worker/index.js",
+  // Daily at 09:17 UTC: keeps the free Supabase project from pausing.
+  "triggers": { "crons": ["17 9 * * *"] },
+  "vars": {
+    // Public values (already in the web bundle): read-only access through RLS.
+    "SUPABASE_URL": "https://hxxtsanertauqktoumre.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_AHEZHXd-dFYgVz2NkTlZHQ_D430Hiuq"
+  },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    // The worker only runs for pages that can be shared; files go straight to assets.
+    "run_worker_first": ["/", "/u/*", "/album/*", "/collection/*", "/review/*", "/post/*", "/physical/*"],
     // Expo Router is a single-page app: unknown paths serve index.html.
     "not_found_handling": "single-page-application"
   }

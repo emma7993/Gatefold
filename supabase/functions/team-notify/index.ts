@@ -7,6 +7,7 @@ const FROM = 'Gatefold <avisos@gatefoldapp.app>';
 const SITE = 'https://gatefoldapp.app';
 
 type Feedback = { id: string; user_id: string | null; area: string | null; message: string; screen: string | null; platform: string | null; app_version: string | null; created_at: string };
+type AppError = { fingerprint: string; message: string; stack: string | null; screen: string | null; platform: string | null; app_version: string | null; last_user_id: string | null; first_seen: string };
 type Report = { id: string; reporter_id: string; target_type: string; target_id: string; reason: string | null; created_at: string };
 
 Deno.serve(async (req) => {
@@ -14,19 +15,24 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get('TEAM_NOTIFY_SECRET');
   if (!secret || req.headers.get('x-notify-secret') !== secret) return new Response('Forbidden', { status: 403 });
 
-  const { table, record } = (await req.json()) as { table: string; record: Feedback | Report };
+  const { table, record } = (await req.json()) as { table: string; record: Feedback | Report | AppError };
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const userId = table === 'reports' ? (record as Report).reporter_id : (record as Feedback).user_id;
+  const userId = table === 'reports' ? (record as Report).reporter_id : table === 'app_errors' ? (record as AppError).last_user_id : (record as Feedback).user_id;
   const who = userId ? await person(admin, userId) : null;
   const whoText = who ? `${who.username ? '@' + who.username : 'Sin usuario'}${who.email ? ` (${who.email})` : ' (invitado)'}` : 'Desconocido';
 
   let subject: string;
   let rows: [string, string][];
   let body: string;
-  if (table === 'reports') {
+  if (table === 'app_errors') {
+    const e = record as AppError;
+    subject = `[Gatefold] Error nuevo: ${e.message.slice(0, 80)}`;
+    rows = [['A quién le pasó', whoText], ['Pantalla', e.screen ?? '—'], ['Dispositivo', [e.platform, e.app_version].filter(Boolean).join(' · ') || '—'], ['Huella', e.fingerprint]];
+    body = `Apareció un error que no habíamos visto. Solo te avisamos la primera vez; las repeticiones se cuentan en la tabla app_errors.\n\n${e.message}\n\n${(e.stack ?? '').split('\n').slice(0, 10).join('\n')}`;
+  } else if (table === 'reports') {
     const r = record as Report;
     subject = `[Gatefold] Reporte: ${r.target_type}`;
     rows = [['Quién reporta', whoText], ['Tipo', r.target_type], ['Motivo', r.reason ?? '—'], ['ID', r.target_id], ['Ver en', link(r.target_type, r.target_id)]];
@@ -42,12 +48,12 @@ Deno.serve(async (req) => {
   const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:560px">
 <p style="white-space:pre-wrap;font-size:15px;line-height:22px">${esc(body)}</p>
 <table style="font-size:13px;color:#555;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0"><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table>
-<p style="font-size:12px;color:#888">${who?.email ? 'Responde a este correo para contestarle directo.' : 'No tiene correo (cuenta de invitado): no se le puede responder.'}</p></div>`;
+${table === 'beta_feedback' ? `<p style="font-size:12px;color:#888">${who?.email ? 'Responde a este correo para contestarle directo.' : 'No tiene correo: no se le puede responder.'}</p>` : ''}</div>`;
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: FROM, to: [TO], subject, html, ...(who?.email && table !== 'reports' ? { reply_to: who.email } : {}) }),
+    body: JSON.stringify({ from: FROM, to: [TO], subject, html, ...(who?.email && table === 'beta_feedback' ? { reply_to: who.email } : {}) }),
   });
   if (!res.ok) return new Response(`resend ${res.status}: ${await res.text()}`, { status: 502 });
   return new Response('sent');
