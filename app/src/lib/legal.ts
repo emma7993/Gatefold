@@ -1,10 +1,10 @@
 // Aviso de privacidad y Términos (beta). Borrador para revisión legal.
 // Llena los datos del responsable aquí; aparecen en ambos documentos.
 export const LEGAL = {
-  responsable: '[NOMBRE COMPLETO DEL RESPONSABLE]',
-  domicilio: '[DOMICILIO PARA OÍR Y RECIBIR NOTIFICACIONES]',
+  responsable: 'Jesús Emmanuel Díaz Ortiz',
+  domicilio: 'Av. Carlos Lazo 100, Santa Fe, La Loma, Álvaro Obregón, 01389, Ciudad de México, México',
   correo: 'gatefold.app@gmail.com',
-  actualizado: '4 de diciembre de 2026',
+  actualizado: '7 de diciembre de 2026',
 };
 
 export type LegalBlock = { h?: string; p?: string; list?: string[] };
