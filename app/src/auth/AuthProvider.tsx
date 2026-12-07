@@ -15,6 +15,18 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+// A weak phone connection can leave a request hanging forever; give up after a
+// while so the app shows a retry screen instead of an endless loading logo.
+function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    Promise.resolve(promise).then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (e) => { clearTimeout(timer); reject(e); },
+    );
+  });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -27,7 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileError(null);
       return;
     }
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>();
+    const { data, error } = await withTimeout(
+      supabase.from('profiles').select('*').eq('id', userId).maybeSingle<Profile>(),
+      15000,
+    ).catch((e: Error) => ({ data: null, error: { message: e.message } }));
     if (error || !data) {
       // Don't leave the app spinning forever: the root layout shows a retry screen.
       setProfileError(error?.message ?? 'profile not found');
@@ -40,12 +55,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      setSession(data.session);
-      await loadProfile(data.session?.user.id);
-      if (active) setReady(true);
-    });
+    withTimeout(supabase.auth.getSession(), 10000)
+      .then(({ data }) => data.session)
+      .catch(() => null)
+      .then(async (initial) => {
+        if (!active) return;
+        setSession((current) => current ?? initial);
+        await loadProfile(initial?.user.id);
+        if (active) setReady(true);
+      });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);

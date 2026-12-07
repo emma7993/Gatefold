@@ -504,6 +504,8 @@ const en: Strings = {
     invalidCode: 'Wrong or expired code.',
     profileTitle: "We couldn't open your profile",
     profileBody: 'Check your connection and try again.',
+    slowLoad: 'This is taking longer than usual. Check your connection or reload.',
+    reload: 'Reload',
     retry: 'Try again',
   },
 };

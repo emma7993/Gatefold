@@ -510,6 +510,8 @@ const es = {
     invalidCode: 'Código incorrecto o vencido.',
     profileTitle: 'No pudimos abrir tu perfil',
     profileBody: 'Revisa tu conexión e intenta de nuevo.',
+    slowLoad: 'Está tardando más de lo normal. Revisa tu conexión o vuelve a cargar.',
+    reload: 'Volver a cargar',
     retry: 'Reintentar',
   },
 };

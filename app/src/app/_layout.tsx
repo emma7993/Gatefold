@@ -3,8 +3,8 @@ import '@/i18n';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -69,13 +69,7 @@ function RootStack() {
     );
   }
 
-  if (!ready || profileLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Gatefold size={56} loop />
-      </View>
-    );
-  }
+  if (!ready || profileLoading) return <Loading signOut={signedIn ? signOut : undefined} />;
 
   const onboarded = Boolean(profile?.username && profile?.onboarded_at);
 
@@ -102,5 +96,30 @@ function RootStack() {
       {/* Public in every state (welcome screen links here). */}
       <Stack.Screen name="legal/[doc]" options={{ headerShown: true, title: '', headerBackTitle: '' }} />
     </Stack>
+  );
+}
+
+// If loading drags on (bad signal, a stuck request), offer a way out instead of
+// an endless spinning logo.
+function Loading({ signOut }: { signOut?: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg }}>
+      <Gatefold size={56} loop />
+      {slow ? (
+        <View style={{ alignSelf: 'stretch', gap: space.sm, maxWidth: 420, width: '100%', marginHorizontal: 'auto' }}>
+          <Text style={[type.small, { textAlign: 'center' }]}>{t('errors.slowLoad')}</Text>
+          {Platform.OS === 'web' ? (
+            <Button label={t('errors.reload')} onPress={() => window.location.reload()} testID="slow-reload" />
+          ) : null}
+          {signOut ? <Button variant="ghost" label={t('settings.signOut')} onPress={signOut} /> : null}
+        </View>
+      ) : null}
+    </View>
   );
 }
