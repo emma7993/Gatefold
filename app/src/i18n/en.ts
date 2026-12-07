@@ -483,6 +483,8 @@ const en: Strings = {
     person: 'Solo artist',
   },
   album: {
+    share: 'Share',
+    linkCopied: 'Link copied',
     tapToOpen: 'Tap the cover to open the gatefold',
     tapToClose: 'Tap to close it',
     listenOn: 'Listen on {{platform}}',

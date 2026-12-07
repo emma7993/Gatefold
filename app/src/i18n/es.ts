@@ -489,6 +489,8 @@ const es = {
     person: 'Solista',
   },
   album: {
+    share: 'Compartir',
+    linkCopied: 'Enlace copiado',
     tapToOpen: 'Toca la portada para abrir el gatefold',
     tapToClose: 'Toca para cerrarlo',
     listenOn: 'Escuchar en {{platform}}',

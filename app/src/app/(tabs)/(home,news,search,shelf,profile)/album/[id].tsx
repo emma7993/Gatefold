@@ -10,6 +10,8 @@ import { Cover } from '@/components/Cover';
 import { Gatefold } from '@/components/Gatefold';
 import { ReviewCard, type ReviewRow } from '@/components/ReviewCard';
 import { SendToFriend } from '@/components/SendToFriend';
+import { publicUrl } from '@/lib/shareCard';
+import { shareLink } from '@/lib/shareLink';
 import { Stars, StarsInput } from '@/components/Stars';
 import { Button, EmptyState, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -38,6 +40,15 @@ export default function AlbumScreen() {
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [rateError, setRateError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [copied, setCopied] = useState(false);
+  async function onShare() {
+    if (!album) return;
+    const r = await shareLink(publicUrl(`/album/${album.id}`), `${album.title} — ${album.artist_credit}`);
+    if (r === 'copied') {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    }
+  }
 
   // Reload whenever the screen comes back into focus (e.g. after logging a listen).
   const load = useCallback(async () => {
@@ -175,15 +186,25 @@ export default function AlbumScreen() {
       <Stack.Screen
         options={{
           title: '',
-          headerRight: me
-            ? () => (
-                <Pressable testID="send-album" onPress={() => setSending(true)} hitSlop={10} style={{ paddingHorizontal: space.sm }} accessibilityRole="button" accessibilityLabel={t('send.button')}>
+          headerRight: () => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm }}>
+              <Pressable testID="share-album" onPress={onShare} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('album.share')}>
+                <Ionicons name="share-outline" size={22} color={colors.text} />
+              </Pressable>
+              {me ? (
+                <Pressable testID="send-album" onPress={() => setSending(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('send.button')}>
                   <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
                 </Pressable>
-              )
-            : undefined,
+              ) : null}
+            </View>
+          ),
         }}
       />
+      {copied ? (
+        <View style={styles.copiedToast} pointerEvents="none" testID="album-link-copied">
+          <Text style={styles.copiedText}>{t('album.linkCopied')}</Text>
+        </View>
+      ) : null}
       <SendToFriend subject={sending ? { kind: 'album', id: album.id, title: `${album.title} — ${album.artist_credit}` } : null} onClose={() => setSending(false)} />
 
       {/* The sleeve: the cover opens on its spine; inside, side A of the tracklist. */}
@@ -394,6 +415,8 @@ function formatLength(ms: number | null) {
 }
 
 const styles = StyleSheet.create({
+  copiedToast: { position: 'absolute', top: space.sm, alignSelf: 'center', zIndex: 10, backgroundColor: colors.text, paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: 999 },
+  copiedText: { color: colors.bg, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.sm },
   mine: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.inner, borderWidth: 1, borderColor: colors.innerLine },
   chip: {
