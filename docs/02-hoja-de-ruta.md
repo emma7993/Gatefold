@@ -23,6 +23,7 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: pantalla de error con «Enviar reporte del error».
 - Hecho: dominio gatefoldapp.app (Workers, www → raíz, Supabase Site URL; la dirección vieja pasa la sesión al dominio nuevo).
 - Hecho: correos hola@ y privacidad@gatefoldapp.app (Cloudflare Email Routing → Gmail), Resend como SMTP de Supabase (no-responder@), plantillas en español.
+- Hecho: avisos por correo (avisos@ → Gmail) de cada comentario de la beta y cada reporte, con «responder a» quien escribió.
 - Pendiente: publicar la pantalla de Google (Público → Publicar app), «Enviar como» en Gmail con Resend.
 
 ## Recomendaciones · etapa 2 (cuando haya más usuarios)
