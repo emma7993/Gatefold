@@ -3,7 +3,8 @@
 export const LEGAL = {
   responsable: 'Jesús Emmanuel Díaz Ortiz',
   domicilio: 'Av. Carlos Lazo 100, Santa Fe, La Loma, Álvaro Obregón, 01389, Ciudad de México, México',
-  correo: 'privacidad@gatefoldapp.app',
+  correo: 'privacidad@gatefoldapp.app', // datos personales (derechos ARCO)
+  contacto: 'hola@gatefoldapp.app', // dudas generales
   actualizado: '7 de diciembre de 2026',
 };
 
@@ -18,12 +19,12 @@ export const PRIVACY: LegalDoc = {
   blocks: [
     {
       h: '1. Quién es responsable de tus datos',
-      p: `${L.responsable}, persona física con actividad empresarial, con domicilio en ${L.domicilio} ("Gatefold", "nosotros"), es responsable del tratamiento de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares y su normativa. Contacto: ${L.correo}.`,
+      p: `${L.responsable}, persona física con actividad empresarial, con domicilio en ${L.domicilio} ("Gatefold", "nosotros"), es responsable del tratamiento de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares y su normativa. Contacto para datos personales: ${L.correo}. Dudas generales: ${L.contacto}.`,
     },
     {
       h: '2. Qué datos tratamos',
       list: [
-        'Identificación y cuenta: correo electrónico, nombre de usuario, nombre visible, foto de perfil, ubicación y biografía (si las agregas), y el proveedor con el que entras (Google, correo o invitado).',
+        'Identificación y cuenta: correo electrónico, nombre de usuario, nombre visible, foto de perfil, ubicación y biografía (si las agregas), y el proveedor con el que entras (Google o correo).',
         'Actividad en la app: calificaciones, reseñas, comentarios, colecciones, discos en tu sección Físico (incluidos los códigos de barras que escaneas), diario de escuchas, a quién sigues, "me gusta", bloqueos y reportes.',
         'Gustos musicales: géneros, artistas y discos favoritos, formato preferido y tus respuestas al cuestionario, y lo que marcas como "Más como este" o "No me interesa".',
         'Comentarios de la beta: lo que escribes en "Comentarios" y la pantalla desde la que lo envías.',
@@ -100,7 +101,6 @@ export const TERMS: LegalDoc = {
       list: [
         'Eres responsable de lo que pasa en tu cuenta y de mantener seguro tu acceso.',
         'Tu nombre de usuario no puede suplantar a otra persona, artista o marca.',
-        'Las cuentas de invitado pueden perderse si borras los datos del navegador; vincúlalas a Google para conservarlas.',
       ],
     },
     {
@@ -130,7 +130,7 @@ export const TERMS: LegalDoc = {
     },
     {
       h: '8. Ley aplicable',
-      p: `Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Dudas o aclaraciones: ${L.correo}.`,
+      p: `Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Dudas o aclaraciones: ${L.contacto}. Para temas de tus datos personales: ${L.correo}.`,
     },
   ],
 };
