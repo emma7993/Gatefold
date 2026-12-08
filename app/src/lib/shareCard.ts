@@ -224,30 +224,36 @@ function blurredBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement 
   ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, w, h);
   if (img) {
-    const small = document.createElement('canvas');
-    small.width = 18;
-    small.height = 32;
-    const sctx = small.getContext('2d')!;
-    // "cover" crop of the square art into the tall canvas
+    // Like TIDAL: the whole cover fills the story (cropped at the sides) and
+    // stays recognisable, only slightly softened. Going through a quarter-size
+    // copy blurs it a little without the blocky look of a tiny thumbnail.
     const side = Math.min(img.width, img.height);
-    const sw = side * (small.width / small.height);
-    sctx.drawImage(img, (img.width - sw) / 2, (img.height - side) / 2, sw, side, 0, 0, small.width, small.height);
+    const sw = side * (w / h);
+    const soft = document.createElement('canvas');
+    soft.width = Math.round(w / 4);
+    soft.height = Math.round(h / 4);
+    const sctx = soft.getContext('2d')!;
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.drawImage(img, (img.width - sw) / 2, (img.height - side) / 2, sw, side, 0, 0, soft.width, soft.height);
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(small, -40, -40, w + 80, h + 80);
+    ctx.drawImage(soft, 0, 0, w, h);
     ctx.restore();
   }
+  // A light grey veil on top, darker towards the bottom (where the footer sits).
   const shade = ctx.createLinearGradient(0, 0, 0, h);
-  shade.addColorStop(0, 'rgba(0,0,0,0.25)');
-  shade.addColorStop(0.55, 'rgba(0,0,0,0.35)');
-  shade.addColorStop(1, 'rgba(0,0,0,0.78)');
+  shade.addColorStop(0, 'rgba(20,20,22,0.28)');
+  shade.addColorStop(0.5, 'rgba(10,10,12,0.38)');
+  shade.addColorStop(0.8, 'rgba(0,0,0,0.62)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.82)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, w, h);
 }
 
 /**
- * Review as an Instagram story: the cover blurred as the background, the
+ * Review as an Instagram story: the cover (softened) as the background, the
  * Gatefold mark on top and a light card with the cover, stars, album and review.
  */
 async function renderReviewStory(spec: Extract<CardSpec, { kind: 'review' }>): Promise<HTMLCanvasElement> {

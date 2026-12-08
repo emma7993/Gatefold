@@ -493,6 +493,9 @@ const es = {
   share: {
     title: 'Compartir',
     making: 'Armando tu tarjeta…',
+    share_review: 'Compartir reseña',
+    share_collection: 'Compartir colección',
+    share_top4: 'Compartir Top 4',
     shareImage: 'Compartir imagen',
     download: 'Descargar imagen',
     copyLink: 'Copiar enlace',

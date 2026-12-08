@@ -487,6 +487,9 @@ const en: Strings = {
   share: {
     title: 'Share',
     making: 'Making your card…',
+    share_review: 'Share review',
+    share_collection: 'Share collection',
+    share_top4: 'Share Top 4',
     shareImage: 'Share image',
     download: 'Download image',
     copyLink: 'Copy link',

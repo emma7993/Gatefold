@@ -151,7 +151,7 @@ export default function ShareCardScreen() {
       ) : (
         <>
           <Image testID="share-preview" source={{ uri: img.uri }} style={[styles.preview, { aspectRatio: ratio, maxWidth: kind === 'review' ? 340 : 460 }]} resizeMode="contain" accessibilityLabel={t('share.title')} />
-          <Button testID="share-image" label={t('share.shareImage')} onPress={share} icon={<Ionicons name="share-outline" size={18} color={colors.accentText} />} />
+          <Button testID="share-image" label={t(`share.share_${kind}`)} onPress={share} icon={<Ionicons name="share-outline" size={18} color={colors.accentText} />} />
           <Button variant="secondary" label={t('share.download')} onPress={() => (downloadBlob(img.blob, img.file), setNote(t('share.downloaded')))} />
           {canSend ? (
             <Button testID="share-send" variant="secondary" label={t('send.button')} onPress={() => setSending(true)} icon={<Ionicons name="paper-plane-outline" size={18} color={colors.text} />} />
