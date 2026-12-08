@@ -14,8 +14,10 @@ export const supabase = createClient(url ?? 'http://localhost:54321', anonKey ??
     ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
     autoRefreshToken: true,
     persistSession: true,
-    // Web: the sign-in link in the email lands back here with the session in the URL.
+    // Web: Google and the email link come back with a one-time ?code= that only
+    // this browser can redeem (PKCE). Tokens pasted into a URL are never accepted.
     detectSessionInUrl: Platform.OS === 'web',
+    flowType: 'pkce',
   },
 });
 
@@ -28,31 +30,25 @@ if (Platform.OS !== 'web') {
   });
 }
 
-// Moving from the old address: carry the session along so nobody is signed
-// out (guest accounts only live in this browser). The refresh token travels in
-// the URL fragment, which never reaches a server, and is removed on arrival.
+// The old address only sends people to the new one. Sessions are NOT carried
+// over (a token in a URL can leak, and accepting one would let anybody sign a
+// visitor into an account that isn't theirs): you sign in again there.
 export const SITE_URL = 'https://gatefoldapp.app';
 const OLD_HOSTS = ['gatefold.emma-7993.workers.dev'];
-if (Platform.OS === 'web' && typeof window !== 'undefined' && isSupabaseConfigured) {
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
   const { hostname, pathname, search, hash } = window.location;
   if (OLD_HOSTS.includes(hostname)) {
+    // Forget the session stored under the old address, then move.
     supabase.auth
-      .getSession()
-      .then(({ data }) => data.session?.refresh_token)
+      .signOut({ scope: 'local' })
       .catch(() => undefined)
-      .then((token) => {
-        window.location.replace(`${SITE_URL}${pathname}${search}${token ? `#gf_handoff=${encodeURIComponent(token)}` : hash}`);
-      });
-  } else {
-    const handoff = hash.match(/gf_handoff=([^&]+)/);
-    if (handoff) {
-      // The router may write the first URL back; keep scrubbing until it's gone.
-      const scrub = () => {
-        if (window.location.hash.includes('gf_handoff=')) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-      };
-      scrub();
-      [0, 300, 1000, 2500].forEach((ms) => setTimeout(scrub, ms));
-      supabase.auth.refreshSession({ refresh_token: decodeURIComponent(handoff[1]) }).catch(() => undefined).finally(scrub);
-    }
+      .finally(() => window.location.replace(`${SITE_URL}${pathname}${search}`));
+  } else if (/(^|[#&])gf_handoff=/.test(hash)) {
+    // Old handoff links are ignored; just clean the address bar (the router may
+    // write the first URL back, so check again a few times).
+    const scrub = () => {
+      if (window.location.hash.includes('gf_handoff=')) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    };
+    [0, 300, 1000, 2500].forEach((ms) => setTimeout(scrub, ms));
   }
 }

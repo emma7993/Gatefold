@@ -13,6 +13,16 @@ const DEFAULT = {
   image: DEFAULT_IMAGE,
 };
 
+// Same as public/_headers (which covers files served without the worker).
+const SECURITY_HEADERS = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
+};
+
 // Keep in sync with run_worker_first in wrangler.jsonc.
 const PAGE = /^\/($|(u|album|collection|review|post|physical)\/[^/.]+\/?$)/;
 
@@ -25,6 +35,8 @@ export default {
 
   async fetch(request, env) {
     const url = new URL(request.url);
+    // The old workers.dev address just moves people over (no session travels).
+    if (url.hostname.endsWith('.workers.dev')) return Response.redirect(`${SITE}${url.pathname}${url.search}`, 301);
     // Only app pages get the treatment; files (JS, images, og.png…) pass through.
     if (request.method !== 'GET' || !PAGE.test(url.pathname)) return env.ASSETS.fetch(request);
     const page = await env.ASSETS.fetch(new Request(new URL('/', url), request));
@@ -161,5 +173,6 @@ function withMeta(page, meta, canonical) {
     .transform(page);
   const headers = new Headers(res.headers);
   headers.set('cache-control', 'public, max-age=0, must-revalidate');
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
   return new Response(res.body, { status: 200, headers });
 }
