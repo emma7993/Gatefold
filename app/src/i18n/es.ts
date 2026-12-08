@@ -22,7 +22,7 @@ const es = {
     emailPlaceholder: 'tu@correo.com',
     sendCode: 'Enviar código',
     codeTitle: 'Escribe el código',
-    codeHint: 'Lo enviamos a {{email}}. Escribe el código o abre el enlace del correo en este mismo navegador.',
+    codeHint: 'Lo enviamos a {{email}}. Escríbelo aquí; vence en 10 minutos.',
     verify: 'Entrar',
     resend: 'Reenviar código',
     guest: 'Probar como invitado',

@@ -16,7 +16,7 @@ const en: Strings = {
     emailPlaceholder: 'you@email.com',
     sendCode: 'Send code',
     codeTitle: 'Enter the code',
-    codeHint: 'We sent it to {{email}}. Type the code or open the email link in this same browser.',
+    codeHint: 'We sent it to {{email}}. Type it here; it expires in 10 minutes.',
     verify: 'Sign in',
     resend: 'Resend code',
     guest: 'Try as a guest',

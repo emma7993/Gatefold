@@ -67,6 +67,11 @@ Objetivo: identificar y premiar a los fans más fieles, y darle a los artistas u
 - Cuidar el diseño contra trampas (puntos solo por acciones verificables; límites diarios).
 - Encaja con el plan de negocio: Nivel Patrón, afiliados de vinilos, herramientas para artistas y alianzas.
 
+## Seguridad ✅ (8 dic 2026)
+- Hecho: se quitó el traspaso de sesión desde la dirección vieja (el token viajaba en la URL y la app aceptaba cualquiera). workers.dev redirige con 301 y pide iniciar sesión de nuevo.
+- Hecho: login con PKCE (no se aceptan tokens pegados en la URL); correos solo con el código de 6 dígitos; redirecciones de Auth solo a gatefoldapp.app (se quitaron Netlify, workers.dev y localhost); cabeceras de seguridad (HSTS, sin iframes, nosniff).
+- Pendiente: límite de uso en las funciones públicas del catálogo (catalog-search/album/artist) para que nadie llene la base de datos; captcha en el registro si llegan bots; mover pg_net fuera del esquema public.
+
 ## Idea · Avatares desbloqueables (por desarrollar)
 - Cambiar la foto de perfil por avatares que vas descubriendo según tus artistas favoritos: cada artista (o su equipo) los crea y se desbloquean por escuchar, reseñar o coleccionar sus discos.
 - Se conecta con «Recompensas y lealtad»: avatares exclusivos por nivel de fan, ediciones limitadas por lanzamiento o evento.
