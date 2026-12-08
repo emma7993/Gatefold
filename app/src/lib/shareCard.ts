@@ -145,14 +145,65 @@ export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: num
 }
 
 export async function renderCard(spec: CardSpec): Promise<HTMLCanvasElement> {
-  return spec.kind === 'review' ? renderReviewStory(spec) : renderPost(spec);
+  return spec.kind === 'review' ? renderReviewStory(spec) : renderFramed(spec);
 }
 
-/** The post-size card (4:5): collections, Top 4 and the review card inside the story. */
-async function renderPost(spec: CardSpec): Promise<HTMLCanvasElement> {
+/**
+ * Collections and Top 4: the card floats on a black-to-orange Gatefold
+ * gradient, with rounded corners, and the brand sits outside it.
+ */
+async function renderFramed(spec: CardSpec): Promise<HTMLCanvasElement> {
+  const m = 36;
+  const footerH = 120;
+  const cw = CARD_W - m * 2;
+  const ch = CARD_H - m - footerH;
+  const inner = await renderPost(spec, { w: cw, h: ch, footer: false });
   const canvas = document.createElement('canvas');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
+  const ctx = canvas.getContext('2d')!;
+  const bg = ctx.createLinearGradient(0, 0, CARD_W * 0.6, CARD_H);
+  bg.addColorStop(0, '#FF5A36');
+  bg.addColorStop(0.38, '#8A2410');
+  bg.addColorStop(0.72, '#1A0A06');
+  bg.addColorStop(1, '#0B0B0C');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 50;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = colors.bg;
+  roundRect(ctx, m, m, cw, ch, 48);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, m, m, cw, ch, 48);
+  ctx.clip();
+  ctx.drawImage(inner, m, m);
+  ctx.restore();
+  // Brand, outside the card.
+  const fy = CARD_H - footerH + 30;
+  logo(ctx, m + 16, fy, 50);
+  ctx.font = `800 38px ${FONT}`;
+  ctx.fillStyle = colors.text;
+  ctx.fillText('Gatefold', m + 84, fy + 40);
+  ctx.font = `500 28px ${FONT}`;
+  ctx.fillStyle = 'rgba(244,239,230,0.75)';
+  ctx.textAlign = 'right';
+  ctx.fillText(spec.footer, CARD_W - m - 16, fy + 38);
+  ctx.textAlign = 'left';
+  return canvas;
+}
+
+/** The post-size card (4:5): collections, Top 4 and the review card inside the story. */
+async function renderPost(spec: CardSpec, opts: { w?: number; h?: number; footer?: boolean } = {}): Promise<HTMLCanvasElement> {
+  const CW = opts.w ?? CARD_W;
+  const CH = opts.h ?? CARD_H;
+  const withFooter = opts.footer ?? true;
+  const canvas = document.createElement('canvas');
+  canvas.width = CW;
+  canvas.height = CH;
   const ctx = canvas.getContext('2d')!;
   await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
 
@@ -161,14 +212,14 @@ async function renderPost(spec: CardSpec): Promise<HTMLCanvasElement> {
 
   // Background with a warm glow from the first cover's corner.
   ctx.fillStyle = colors.bg;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
-  const glow = ctx.createRadialGradient(CARD_W, 0, 0, CARD_W, 0, CARD_W * 0.9);
+  ctx.fillRect(0, 0, CW, CH);
+  const glow = ctx.createRadialGradient(CW, 0, 0, CW, 0, CW * 0.9);
   glow.addColorStop(0, 'rgba(255,90,54,0.22)');
   glow.addColorStop(1, 'rgba(255,90,54,0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.fillRect(0, 0, CW, CH);
 
-  const inner = CARD_W - PAD * 2;
+  const inner = CW - PAD * 2;
   const measureAt = (font: string) => (s: string) => ((ctx.font = font), ctx.measureText(s).width);
 
   // Header.
@@ -191,7 +242,7 @@ async function renderPost(spec: CardSpec): Promise<HTMLCanvasElement> {
   ctx.fillText(wrapLines(measureAt(ctx.font), spec.subtitle, inner, 1)[0] ?? '', PAD, y);
   y += 48;
 
-  const footerTop = CARD_H - PAD - 64;
+  const footerTop = withFooter ? CH - PAD - 64 : CH - PAD + 30;
   const area = footerTop - 40 - y;
 
   if (spec.kind === 'review') {
@@ -230,6 +281,7 @@ async function renderPost(spec: CardSpec): Promise<HTMLCanvasElement> {
   }
 
   // Footer.
+  if (!withFooter) return canvas;
   logo(ctx, PAD, footerTop + 6, 52);
   ctx.font = `800 40px ${FONT}`;
   ctx.fillStyle = colors.text;
@@ -237,7 +289,7 @@ async function renderPost(spec: CardSpec): Promise<HTMLCanvasElement> {
   ctx.font = `500 28px ${FONT}`;
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = 'right';
-  ctx.fillText(spec.footer, CARD_W - PAD, footerTop + 44);
+  ctx.fillText(spec.footer, CW - PAD, footerTop + 44);
   ctx.textAlign = 'left';
   return canvas;
 }
