@@ -22,6 +22,7 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Hecho: Noticias (tipo Letterboxd Journal): artículos, listas rankeadas (ej. «Top 50 de 2026»), eventos (fecha, lugar, boletos) y noticias. Las escribe el equipo (`profiles.role` staff o curator) desde «Escribir»; borradores visibles solo para el equipo. Tabla `posts` con RLS.
 - Hecho: me gusta y comentarios en publicaciones (el equipo modera), subir imagen de portada (bucket post-covers).
 - Pendiente: que curadores invitados publiquen; aviso a seguidores cuando sale algo nuevo; notificar menciones en comentarios de publicaciones.
+- Hecho (8 dic): el vinilo del perfil se abre con la animación cada vez que entras; «Reseñar» en la página del disco (calificación + reseña + fecha opcional en el diario, sin agregarlo a ninguna colección); fechas como DD/MM/AAAA con las diagonales automáticas y un calendario; al compartir tu perfil, la vista previa del enlace muestra tu foto, nombre y tu Top 4 (imagen `avatars/{uid}/share-card.jpg` que la app actualiza al abrir tu perfil; no se genera para cuentas privadas).
 - Arranque: si el cel se atora al revisar la sesión o el perfil, a los 12 s aparece «Volver a cargar» y a los 15 s la pantalla de «Reintentar».
 
 ## Fase 6 · Web pública y lanzamiento
@@ -65,6 +66,11 @@ Objetivo: identificar y premiar a los fans más fieles, y darle a los artistas u
 - **Promociones especiales** de sellos, tiendas y festivales dirigidas a los superfans (con consentimiento publicitario).
 - Cuidar el diseño contra trampas (puntos solo por acciones verificables; límites diarios).
 - Encaja con el plan de negocio: Nivel Patrón, afiliados de vinilos, herramientas para artistas y alianzas.
+
+## Idea · Avatares desbloqueables (por desarrollar)
+- Cambiar la foto de perfil por avatares que vas descubriendo según tus artistas favoritos: cada artista (o su equipo) los crea y se desbloquean por escuchar, reseñar o coleccionar sus discos.
+- Se conecta con «Recompensas y lealtad»: avatares exclusivos por nivel de fan, ediciones limitadas por lanzamiento o evento.
+- Por decidir: quién diseña los avatares (artistas verificados, sellos o el equipo), reglas para desbloquear y cómo se muestran en el perfil y en la tarjeta para compartir.
 
 ## Más adelante (del plan original)
 - Playlists de canciones exportables; sincronización con plataformas vía API; registro automático de escuchas (Last.fm / Apple Music; Spotify al alcanzar su escala requerida).

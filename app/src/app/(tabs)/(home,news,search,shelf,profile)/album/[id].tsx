@@ -34,7 +34,7 @@ export default function AlbumScreen() {
   const progress = useRef(new Animated.Value(0)).current;
   const [myRating, setMyRating] = useState<number | null>(null);
   const [timesListened, setTimesListened] = useState(0);
-  const [mine, setMine] = useState<{ collections: string[]; inQueue: boolean; formats: string[] } | null>(null);
+  const [mine, setMine] = useState<{ collections: string[]; inQueue: boolean; formats: string[]; reviewed: boolean } | null>(null);
   const [queueBusy, setQueueBusy] = useState(false);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -81,6 +81,7 @@ export default function AlbumScreen() {
       ]);
       const state = st as {
         rating: number | null;
+        review: { id: string } | null;
         listens: number;
         formats: string[];
         collections: { title: string; kind: string; has_album: boolean }[];
@@ -94,6 +95,7 @@ export default function AlbumScreen() {
               collections: cols.filter((c) => c.kind === 'custom' && c.has_album).map((c) => c.title),
               inQueue: cols.some((c) => c.kind === 'listen_later' && c.has_album),
               formats: Array.isArray(state.formats) ? state.formats : [],
+              reviewed: Boolean(state.review),
             }
           : null,
       );
@@ -259,6 +261,13 @@ export default function AlbumScreen() {
           label={mine && (mine.collections.length || mine.formats.length) ? t('add.inCollection') : t('add.title')}
           onPress={() => router.push({ pathname: '/add-to-collection', params: { albumId: album.id } })}
           icon={<Ionicons name="albums" size={18} color={colors.accentText} />}
+        />
+        <Button
+          testID="write-review"
+          variant="secondary"
+          label={mine?.reviewed ? t('writeReview.buttonEdit') : t('writeReview.button')}
+          onPress={() => router.push({ pathname: '/write-review', params: { albumId: album.id } })}
+          icon={<Ionicons name="create-outline" size={18} color={colors.text} />}
         />
         <Button
           testID="rate-later"

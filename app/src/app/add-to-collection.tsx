@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AlbumPicker } from '@/components/AlbumPicker';
 import { Cover } from '@/components/Cover';
+import { DateField } from '@/components/DateField';
 import { MentionSuggestions } from '@/components/Mentions';
 import { StarsInput } from '@/components/Stars';
 import { Button, Field, Screen, ToggleRow } from '@/components/ui';
@@ -137,9 +138,7 @@ export default function AddToCollection() {
   function listenedOn(): string | null {
     if (dateChoice === 'today') return localDate(0);
     if (dateChoice === 'yesterday') return localDate(-1);
-    const d = customDate.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)) || d > localDate(0)) return null;
-    return d;
+    return customDate || null;
   }
 
   async function save() {
@@ -274,7 +273,7 @@ export default function AddToCollection() {
                             ))}
                           </View>
                           {dateChoice === 'other' ? (
-                            <Field value={customDate} onChangeText={setCustomDate} placeholder={t('log.datePlaceholder')} keyboardType="numbers-and-punctuation" maxLength={10} />
+                            <DateField testID="custom-date" value={customDate} onChange={setCustomDate} />
                           ) : null}
                         </>
                       ) : null}

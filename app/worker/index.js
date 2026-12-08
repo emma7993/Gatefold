@@ -48,15 +48,26 @@ async function metaFor(path, env) {
   const q = (table, query) => rest(env, `${table}?${query}`);
 
   if (kind === 'u' || kind === 'physical') {
-    const [p] = await q('profiles', `select=username,display_name,avatar_url,bio,is_private&username=eq.${encodeURIComponent(id.toLowerCase())}&limit=1`);
+    const [p] = await q('profiles', `select=id,username,display_name,avatar_url,bio,is_private&username=eq.${encodeURIComponent(id.toLowerCase())}&limit=1`);
     if (!p) return null;
     const name = p.display_name ? `${p.display_name} (@${p.username})` : `@${p.username}`;
-    return {
+    const meta = {
       title: kind === 'physical' ? `Colección física de ${name}` : `${name} en Gatefold`,
       description: p.is_private ? 'Cuenta privada en Gatefold.' : p.bio || 'Mira sus discos, reseñas y colecciones en Gatefold.',
       image: p.avatar_url || DEFAULT_IMAGE,
       square: Boolean(p.avatar_url),
     };
+    if (kind === 'u' && !p.is_private) {
+      // The app keeps a preview image of the profile + Top 4 in storage.
+      const [card, favs] = await Promise.all([
+        profileCard(env, p.id),
+        q('profile_favorites', `select=position,album:albums(title,artist_credit)&user_id=eq.${p.id}&order=position`),
+      ]);
+      if (card) Object.assign(meta, { image: card, square: false });
+      const top = favs.filter((f) => f.album).map((f) => `${f.album.title} (${f.album.artist_credit})`);
+      if (top.length && !p.bio) meta.description = `Su Top ${top.length}: ${top.join(' · ')}`;
+    }
+    return meta;
   }
   if (!uuid) return null;
 
@@ -94,6 +105,19 @@ async function metaFor(path, env) {
     return { title: p.title, description: p.dek || clip(p.body, 200), image: image || DEFAULT_IMAGE, square: Boolean(image && !p.cover_url) };
   }
   return null;
+}
+
+/** Public URL of the profile preview image, versioned so chat apps refetch it. */
+async function profileCard(env, userId) {
+  const url = `${env.SUPABASE_URL}/storage/v1/object/public/avatars/${userId}/share-card.jpg`;
+  try {
+    const res = await fetch(url, { method: 'HEAD', cf: { cacheTtl: 60 } });
+    if (!res.ok) return null;
+    const version = (res.headers.get('etag') || res.headers.get('last-modified') || '').replace(/[^\w]/g, '').slice(0, 16);
+    return version ? `${url}?v=${version}` : url;
+  } catch {
+    return null;
+  }
 }
 
 async function rest(env, query, { fresh = false } = {}) {

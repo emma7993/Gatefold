@@ -6,7 +6,7 @@ import { colors } from '@/theme';
 export const CARD_W = 1080;
 export const CARD_H = 1350;
 const PAD = 72;
-const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+export const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 export type CardCover = { url: string | null; title?: string; artist?: string };
 
@@ -21,7 +21,7 @@ export function proxied(url: string | null) {
   return base ? `${base}/functions/v1/cover-image?u=${encodeURIComponent(url)}` : url;
 }
 
-function loadImage(src: string | null): Promise<HTMLImageElement | null> {
+export function loadImage(src: string | null): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();
@@ -71,7 +71,7 @@ export function starText(value: number | null) {
   return '★'.repeat(Math.floor(value / 2)) + (value % 2 ? '½' : '');
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -81,7 +81,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, s: number) {
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, s: number) {
   ctx.save();
   roundRect(ctx, x, y, s, s, Math.max(6, s * 0.02));
   ctx.clip();
@@ -107,7 +107,7 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, 
   ctx.stroke();
 }
 
-function badge(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, size: number) {
+export function badge(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, size: number) {
   const r = size * 0.11;
   ctx.fillStyle = colors.accent;
   ctx.beginPath();
@@ -123,7 +123,7 @@ function badge(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, s
 }
 
 /** Gatefold mark: a sleeve opening on a record. */
-function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
   ctx.fillStyle = colors.vinyl;
   ctx.beginPath();
   ctx.arc(x + s * 0.62, y + s / 2, s / 2, 0, Math.PI * 2);

@@ -10,16 +10,17 @@ const native = Platform.OS !== 'web';
  * An opened gatefold: two panels joined by a spine crease. On mount it
  * unfolds from a half-closed "book" to flat, like opening the sleeve.
  */
-export function Spread({ left, right, animate = true }: { left: ReactNode; right: ReactNode; animate?: boolean }) {
+export function Spread({ left, right, animate = true, playKey = 0 }: { left: ReactNode; right: ReactNode; animate?: boolean; playKey?: number }) {
   const p = useRef(new Animated.Value(animate ? 0 : 1)).current;
   const width = useRef(new Animated.Value(320)).current;
 
   useEffect(() => {
     if (!animate) return;
+    p.setValue(0);
     const anim = Animated.timing(p, { toValue: 1, duration: 750, delay: 80, easing: Easing.out(Easing.cubic), useNativeDriver: native });
     anim.start();
     return () => anim.stop();
-  }, [animate, p]);
+  }, [animate, p, playKey]);
 
   const onLayout = (e: LayoutChangeEvent) => width.setValue(e.nativeEvent.layout.width / 2);
   const half = width;

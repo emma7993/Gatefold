@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -16,7 +16,9 @@ import { Spread } from '@/components/Spread';
 import { Button, EmptyState } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
+import { syncProfileCard } from '@/lib/profileCard';
 import { publicUrl } from '@/lib/shareCard';
+import { shareLink } from '@/lib/shareLink';
 import { supabase } from '@/lib/supabase';
 import type { Album, FollowState, Profile } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
@@ -31,6 +33,8 @@ export function ProfileView({ username }: { username: string }) {
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [missing, setMissing] = useState(false);
+  const [playKey, setPlayKey] = useState(0);
+  const [copied, setCopied] = useState(false);
   const [follow, setFollow] = useState<FollowState>('none');
   const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [busy, setBusy] = useState(false);
@@ -69,6 +73,17 @@ export function ProfileView({ username }: { username: string }) {
       .order('position')
       .returns<Favorite[]>();
     setFavorites(favs ?? []);
+    // Keep my link-preview image (me + my Top 4) up to date.
+    if (p.id === me) {
+      const byPos = new Map((favs ?? []).map((f) => [f.position, f.album]));
+      void syncProfileCard(p.id, p.is_private, {
+        name: p.display_name || p.username || '',
+        username: p.username ?? username,
+        avatarUrl: p.avatar_url,
+        covers: [1, 2, 3, 4].map((n) => byPos.get(n)?.cover_url ?? byPos.get(n)?.cover_thumb_url ?? null),
+        label: t('share.kickerTop4'),
+      });
+    }
 
     // Diary + reviews (RLS returns nothing for private accounts we don't follow).
     const [{ data: listens }, { data: revs }] = await Promise.all([
@@ -112,12 +127,14 @@ export function ProfileView({ username }: { username: string }) {
       const { data: likes } = await supabase.from('review_likes').select('review_id').eq('user_id', me).in('review_id', revs.map((r) => r.id));
       setLiked(new Set((likes ?? []).map((l) => l.review_id)));
     }
-  }, [username, me]);
+  }, [username, me, t]);
 
   // Refresh when coming back (after logging a listen or editing the Top 4).
   useFocusEffect(
     useCallback(() => {
       load();
+      // Re-open the gatefold every time the profile comes into view.
+      setPlayKey((k) => k + 1);
     }, [load]),
   );
 
@@ -213,6 +230,7 @@ export function ProfileView({ username }: { username: string }) {
     <View style={{ gap: space.lg }}>
       <Spread
         key={profile.id}
+        playKey={playKey}
         left={
           <View style={{ gap: space.sm }}>
             <Avatar url={profile.avatar_url} name={profile.display_name || profile.username} size={60} />
@@ -276,7 +294,13 @@ export function ProfileView({ username }: { username: string }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('profile.share')}
-          onPress={() => Share.share({ message: shareUrl, url: shareUrl })}
+          testID="share-profile"
+          onPress={async () => {
+            if ((await shareLink(shareUrl, profile.display_name || `@${profile.username}`)) === 'copied') {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2500);
+            }
+          }}
           style={styles.shareButton}
         >
           <Ionicons name="share-outline" size={20} color={colors.text} />
@@ -287,6 +311,11 @@ export function ProfileView({ username }: { username: string }) {
           </Pressable>
         ) : null}
       </View>
+      {copied ? (
+        <Text style={[type.small, { color: colors.success, textAlign: 'right' }]} testID="profile-link-copied">
+          {t('album.linkCopied')}
+        </Text>
+      ) : null}
       <ActionSheet
         visible={menu}
         onClose={() => setMenu(false)}
