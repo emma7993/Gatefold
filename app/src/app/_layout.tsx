@@ -66,7 +66,7 @@ function RootStack() {
   if (signedIn && profileError) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg }}>
-        <Gatefold size={56} />
+        <Gatefold size={120} />
         <Text style={[type.title, { textAlign: 'center' }]}>{t('errors.profileTitle')}</Text>
         <Text style={[type.small, { textAlign: 'center' }]}>{t('errors.profileBody')}</Text>
         <View style={{ alignSelf: 'stretch', gap: space.sm, maxWidth: 420, width: '100%', marginHorizontal: 'auto' }}>
@@ -122,7 +122,7 @@ function Loading({ signOut }: { signOut?: () => Promise<void> }) {
   }, []);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg }}>
-      <Gatefold size={56} loop />
+      <Gatefold size={120} loop />
       {slow ? (
         <View style={{ alignSelf: 'stretch', gap: space.sm, maxWidth: 420, width: '100%', marginHorizontal: 'auto' }}>
           <Text style={[type.small, { textAlign: 'center' }]}>{t('errors.slowLoad')}</Text>

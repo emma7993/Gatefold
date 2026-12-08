@@ -145,14 +145,18 @@ export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: num
 }
 
 export async function renderCard(spec: CardSpec): Promise<HTMLCanvasElement> {
-  if (spec.kind === 'review') return renderReviewStory(spec);
+  return spec.kind === 'review' ? renderReviewStory(spec) : renderPost(spec);
+}
+
+/** The post-size card (4:5): collections, Top 4 and the review card inside the story. */
+async function renderPost(spec: CardSpec): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d')!;
   await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
 
-  const covers = spec.covers;
+  const covers = spec.kind === 'review' ? [spec.cover] : spec.covers;
   const images = await Promise.all(covers.map((c) => loadImage(proxied(c.url))));
 
   // Background with a warm glow from the first cover's corner.
@@ -173,12 +177,12 @@ export async function renderCard(spec: CardSpec): Promise<HTMLCanvasElement> {
   ctx.font = `800 30px ${FONT}`;
   ctx.fillText(spec.kicker.toUpperCase(), PAD, y);
   y += 24;
-  const titleFont = `800 76px ${FONT}`;
+  const titleFont = `800 ${spec.kind === 'review' ? 64 : 76}px ${FONT}`;
   const titleLines = wrapLines(measureAt(titleFont), spec.title, inner, 2);
   ctx.font = titleFont;
   ctx.fillStyle = colors.text;
   for (const l of titleLines) {
-    y += 84;
+    y += spec.kind === 'review' ? 72 : 84;
     ctx.fillText(l, PAD, y);
   }
   y += 52;
@@ -190,7 +194,26 @@ export async function renderCard(spec: CardSpec): Promise<HTMLCanvasElement> {
   const footerTop = CARD_H - PAD - 64;
   const area = footerTop - 40 - y;
 
-  {
+  if (spec.kind === 'review') {
+    const s = Math.min(460, area - 330);
+    drawCover(ctx, images[0], PAD, y, s);
+    let ty = y + s + 70;
+    if (spec.rating) {
+      ctx.font = `700 56px ${FONT}`;
+      ctx.fillStyle = colors.star;
+      ctx.fillText(starText(spec.rating), PAD, ty);
+      ty += 30;
+    }
+    const bodyFont = `400 38px ${FONT}`;
+    const maxLines = Math.max(2, Math.floor((footerTop - 40 - ty) / 54));
+    const lines = wrapLines(measureAt(bodyFont), `“${spec.body}”`, inner, maxLines);
+    ctx.font = bodyFont;
+    ctx.fillStyle = colors.text;
+    for (const l of lines) {
+      ty += 54;
+      ctx.fillText(l, PAD, ty);
+    }
+  } else {
     const n = Math.max(1, images.length);
     const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
     const rows = Math.ceil(Math.min(n, cols * cols) / cols);
@@ -253,8 +276,8 @@ function blurredBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement 
 }
 
 /**
- * Review as an Instagram story: the cover (softened) as the background, the
- * Gatefold mark on top and a light card with the cover, stars, album and review.
+ * Review as an Instagram story: the cover fills the background (like TIDAL)
+ * and the original review card floats in the middle.
  */
 async function renderReviewStory(spec: Extract<CardSpec, { kind: 'review' }>): Promise<HTMLCanvasElement> {
   const W = STORY_W;
@@ -263,97 +286,27 @@ async function renderReviewStory(spec: Extract<CardSpec, { kind: 'review' }>): P
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
-  const img = await loadImage(proxied(spec.cover.url));
+  const [img, card] = await Promise.all([loadImage(proxied(spec.cover.url)), renderPost(spec)]);
   blurredBackground(ctx, img, W, H);
-  const measureAt = (font: string) => (s: string) => ((ctx.font = font), ctx.measureText(s).width);
 
-  // Card geometry: cover, then the text block; height depends on the review.
-  const cardW = 780;
-  const pad = 36;
-  const coverS = cardW - pad * 2;
-  const textW = coverS;
-  const titleFont = `800 56px ${FONT}`;
-  const subFont = `500 34px ${FONT}`;
-  const bodyFont = `400 34px ${FONT}`;
-  const titleLines = wrapLines(measureAt(titleFont), spec.title, textW, 2);
-  const bodyLines = spec.body.trim() ? wrapLines(measureAt(bodyFont), `“${spec.body.trim()}”`, textW, 6) : [];
-  const starsH = spec.rating ? 74 : 0;
-  const textH = 36 + starsH + titleLines.length * 64 + 50 + (bodyLines.length ? 30 + bodyLines.length * 46 : 0) + (spec.byline ? 60 : 0) + 40;
-  const cardH = pad + coverS + textH;
-  const cardX = (W - cardW) / 2;
-  const cardY = Math.max(300, (H - cardH) / 2 + 20);
-
-  // Brand above the card.
-  const brandY = cardY - 90;
-  ctx.font = `800 44px ${FONT}`;
-  const word = 'GATEFOLD';
+  const cw = 900;
+  const ch = Math.round((cw * CARD_H) / CARD_W);
+  const cx = (W - cw) / 2;
+  const cy = Math.round((H - ch) / 2);
   ctx.save();
-  (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '10px';
-  const wordW = ctx.measureText(word).width;
-  const logoS = 50;
-  const groupW = logoS + 24 + wordW;
-  const gx = cardX;
-  logo(ctx, gx, brandY - logoS + 8, logoS);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(word, gx + logoS + 24, brandY);
-  ctx.restore();
-  void groupW;
-
-  // Card with a soft shadow.
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
   ctx.shadowBlur = 60;
-  ctx.shadowOffsetY = 18;
-  ctx.fillStyle = '#FBF8F2';
-  roundRect(ctx, cardX, cardY, cardW, cardH, 22);
+  ctx.shadowOffsetY = 24;
+  ctx.fillStyle = colors.bg;
+  roundRect(ctx, cx, cy, cw, ch, 36);
   ctx.fill();
   ctx.restore();
-
-  // Cover.
-  drawCover(ctx, img, cardX + pad, cardY + pad, coverS);
-
-  // Text block (centered).
-  const cx = W / 2;
-  let y = cardY + pad + coverS + 36;
-  ctx.textAlign = 'center';
-  if (spec.rating) {
-    ctx.font = `700 60px ${FONT}`;
-    ctx.fillStyle = colors.star;
-    ctx.fillText(starText(spec.rating), cx, y + 56);
-    y += starsH;
-  }
-  ctx.font = titleFont;
-  ctx.fillStyle = '#111114';
-  for (const l of titleLines) {
-    y += 64;
-    ctx.fillText(l, cx, y);
-  }
-  y += 50;
-  ctx.font = subFont;
-  ctx.fillStyle = '#5A5650';
-  ctx.fillText(wrapLines(measureAt(subFont), spec.subtitle, textW, 1)[0] ?? '', cx, y);
-  if (bodyLines.length) {
-    y += 30;
-    ctx.font = bodyFont;
-    ctx.fillStyle = '#2A2826';
-    for (const l of bodyLines) {
-      y += 46;
-      ctx.fillText(l, cx, y);
-    }
-  }
-  if (spec.byline) {
-    y += 60;
-    ctx.font = `700 30px ${FONT}`;
-    ctx.fillStyle = colors.accent;
-    ctx.fillText(spec.byline, cx, y);
-  }
-
-  // Footer.
-  ctx.font = `600 32px ${FONT}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillText(spec.footer, cx, H - 110);
-  ctx.textAlign = 'left';
+  ctx.save();
+  roundRect(ctx, cx, cy, cw, ch, 36);
+  ctx.clip();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(card, cx, cy, cw, ch);
+  ctx.restore();
   return canvas;
 }
 
