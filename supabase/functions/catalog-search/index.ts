@@ -5,6 +5,7 @@
 import { normalize, searchAlbums, searchArtists } from '../_shared/catalog.ts';
 import { searchAll, type SearchAll } from '../_shared/deezer.ts';
 import { adminClient, cors, json, readParams } from '../_shared/http.ts';
+import { limitByIp, within } from '../_shared/limits.ts';
 
 const CACHE_HOURS = 24;
 
@@ -16,6 +17,8 @@ Deno.serve(async (req) => {
   if (query.length < 2 || query.length > 100) return json({ top: null, artists: [], albums: [], tracks: [] });
 
   const db = adminClient();
+  const limited = await limitByIp(db, req, 'search', 120);
+  if (limited) return limited;
   const key = `dz:${normalize(query)}`;
 
   let result: SearchAll | null = null;
@@ -25,7 +28,8 @@ Deno.serve(async (req) => {
   if (!result) {
     try {
       result = await searchAll(fetch, query);
-      if (result.albums.length || result.artists.length || result.tracks.length) {
+      // New cache rows are capped per day so nobody can fill the database.
+      if ((result.albums.length || result.artists.length || result.tracks.length) && (await within(db, 'search-cache', 'all', 4000, 86400))) {
         await db.from('catalog_search_cache').upsert({ q: key, results: result, fetched_at: new Date().toISOString() });
       }
     } catch {

@@ -70,7 +70,9 @@ Objetivo: identificar y premiar a los fans más fieles, y darle a los artistas u
 ## Seguridad ✅ (8 dic 2026)
 - Hecho: se quitó el traspaso de sesión desde la dirección vieja (el token viajaba en la URL y la app aceptaba cualquiera). workers.dev redirige con 301 y pide iniciar sesión de nuevo.
 - Hecho: login con PKCE (no se aceptan tokens pegados en la URL); correos solo con el código de 6 dígitos; redirecciones de Auth solo a gatefoldapp.app (se quitaron Netlify, workers.dev y localhost); cabeceras de seguridad (HSTS, sin iframes, nosniff).
-- Pendiente: límite de uso en las funciones públicas del catálogo (catalog-search/album/artist) para que nadie llene la base de datos; captcha en el registro si llegan bots; mover pg_net fuera del esquema public.
+- Hecho: límites de uso en las funciones públicas del catálogo (por IP, con la IP cifrada) y topes diarios de discos nuevos y de caché; la caché vieja se borra sola. Topes por hora a comentarios, reportes y comentarios de la beta (evitan spam y que se agoten los correos de Resend).
+- Hecho: los bloqueos son privados (antes cualquiera podía preguntar si dos personas se bloquearon); los archivos de avatars y post-covers ya no se pueden listar; límites de tamaño y https obligatorio en avatar y enlaces de noticias.
+- Pendiente: captcha en el registro si llegan bots; mover pg_net fuera del esquema public.
 
 ## Idea · Avatares desbloqueables (por desarrollar)
 - Cambiar la foto de perfil por avatares que vas descubriendo según tus artistas favoritos: cada artista (o su equipo) los crea y se desbloquean por escuchar, reseñar o coleccionar sus discos.

@@ -9,6 +9,7 @@
 // Cached per person; the cache key changes whenever their signals change.
 import { chartAlbums, dedupeAlbums, newestAlbums, recommendFromArtists, type AlbumHit, type Seed } from '../_shared/deezer.ts';
 import { adminClient, cors, json } from '../_shared/http.ts';
+import { limitByIp } from '../_shared/limits.ts';
 
 type Section = { key: 'for_you' | 'artists_new' | 'genre' | 'charts' | 'recent'; label?: string; albums: (AlbumHit & { id?: string | null; because?: string })[] };
 type Taste = { genres: { id: number; name: string }[]; artists: { deezer_id: number; name: string }[]; album_ids: string[]; updated_at: string };
@@ -20,6 +21,8 @@ const NOISY = /\b(best of|greatest hits|grandes [eé]xitos|hits|essentials?|kara
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const db = adminClient();
+  const limited = await limitByIp(db, req, 'home', 60);
+  if (limited) return limited;
 
   const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   const { data: auth } = jwt.split('.').length === 3 ? await db.auth.getUser(jwt) : { data: { user: null } };

@@ -3,6 +3,7 @@
 import { artistPage, type ArtistPage } from '../_shared/catalog.ts';
 import { artistPageDeezer } from '../_shared/deezer.ts';
 import { adminClient, cors, json, readParams } from '../_shared/http.ts';
+import { limitByIp, within } from '../_shared/limits.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CACHE_DAYS = 7;
@@ -12,6 +13,9 @@ Deno.serve(async (req) => {
 
   const { mbid } = await readParams(req);
   const db = adminClient();
+  const limited = await limitByIp(db, req, 'artist', 60);
+  if (limited) return limited;
+  const canCache = () => within(db, 'artist-cache', 'all', 2000, 86400);
 
   // Deezer artists ("dz-6474027"): fast, popularity-aware discography.
   const dzMatch = typeof mbid === 'string' ? mbid.match(/^dz-(\d+)$/) : null;
@@ -22,7 +26,7 @@ Deno.serve(async (req) => {
     if (!page) {
       try {
         page = await artistPageDeezer(fetch, Number(dzMatch[1]));
-        await db.from('catalog_search_cache').upsert({ q: key, results: page, fetched_at: new Date().toISOString() });
+        if (hit || (await canCache())) await db.from('catalog_search_cache').upsert({ q: key, results: page, fetched_at: new Date().toISOString() });
       } catch (e) {
         if (hit) page = hit.results;
         else return json({ error: `could not load artist: ${e}` }, 502);
@@ -45,7 +49,9 @@ Deno.serve(async (req) => {
   } else {
     try {
       page = await artistPage(fetch, mbid);
-      await db.from('catalog_search_cache').upsert({ q: key, results: page, fetched_at: new Date().toISOString() });
+      if (cached || (await canCache())) {
+        await db.from('catalog_search_cache').upsert({ q: key, results: page, fetched_at: new Date().toISOString() });
+      }
       await db.from('artists').upsert(
         { mbid, name: page.artist.name, disambiguation: page.artist.disambiguation, last_synced_at: new Date().toISOString() },
         { onConflict: 'mbid' },
