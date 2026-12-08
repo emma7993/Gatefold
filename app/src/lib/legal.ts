@@ -5,7 +5,7 @@ export const LEGAL = {
   domicilio: 'Av. Carlos Lazo 100, Santa Fe, La Loma, Álvaro Obregón, 01389, Ciudad de México, México',
   correo: 'privacidad@gatefoldapp.app', // datos personales (derechos ARCO)
   contacto: 'hola@gatefoldapp.app', // dudas generales
-  actualizado: '7 de diciembre de 2026',
+  actualizado: '8 de diciembre de 2026',
 };
 
 export type LegalBlock = { h?: string; p?: string; list?: string[] };
@@ -28,7 +28,9 @@ export const PRIVACY: LegalDoc = {
         'Actividad en la app: calificaciones, reseñas, comentarios, colecciones, discos en tu sección Físico (incluidos los códigos de barras que escaneas), diario de escuchas, a quién sigues, "me gusta", bloqueos y reportes.',
         'Gustos musicales: géneros, artistas y discos favoritos, formato preferido y tus respuestas al cuestionario, y lo que marcas como "Más como este" o "No me interesa".',
         'Comentarios de la beta: lo que escribes en "Comentarios" y la pantalla desde la que lo envías.',
-        'Datos técnicos: tipo de dispositivo y navegador, versión de la app y registros básicos de seguridad.',
+        'Uso de la app: pantallas que visitas, duración de tus visitas y acciones como guardar, reseñar o compartir un disco (sin el texto de tus búsquedas ni de tus reseñas). Se borra a los 13 meses.',
+        'Historial de Spotify, solo si decides importarlo: el archivo se lee en tu dispositivo y únicamente guardamos los artistas y discos que elijas agregar.',
+        'Datos técnicos: tipo de dispositivo y navegador, versión de la app, errores de la app y registros básicos de seguridad.',
       ],
     },
     { p: 'No te pedimos datos personales sensibles. Te pedimos no incluirlos en reseñas o comentarios públicos.' },
@@ -42,6 +44,7 @@ export const PRIVACY: LegalDoc = {
         'Funciones sociales: seguir, solicitudes, notificaciones, "me gusta" y comentarios.',
         'Seguridad: prevenir abuso, atender reportes y bloqueos, y cumplir obligaciones legales.',
         'Atender tus solicitudes y comentarios, y mejorar la app durante la beta.',
+        'Entender cómo se usa la app (estadísticas internas de uso que solo ve el equipo) para corregir fallas y mejorarla.',
       ],
     },
     {
@@ -58,6 +61,7 @@ export const PRIVACY: LegalDoc = {
       list: [
         'Supabase (base de datos, autenticación y almacenamiento; servidores fuera de México).',
         'Cloudflare (alojamiento del sitio web).',
+        'Resend (envío de correos al equipo con tus comentarios, reportes y errores de la app).',
         'Google (solo si eliges "Continuar con Google": recibimos tu nombre, correo y foto).',
       ],
     },

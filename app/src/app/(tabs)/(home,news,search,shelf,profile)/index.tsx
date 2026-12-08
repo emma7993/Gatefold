@@ -17,6 +17,7 @@ import { FollowingFeed } from "@/components/FollowingFeed";
 import { Gatefold } from "@/components/Gatefold";
 import { Screen } from "@/components/ui";
 import { albumKey, openAlbum } from "@/lib/albums";
+import { inboxUnread } from "@/lib/inbox";
 import { unreadCount } from "@/lib/social";
 import { supabase } from "@/lib/supabase";
 import type { SearchResult } from "@/lib/types";
@@ -39,6 +40,7 @@ export default function Home() {
   const { session } = useAuth();
   const [mode, setMode] = useState<"for_you" | "following">("for_you");
   const [unread, setUnread] = useState(0);
+  const [inbox, setInbox] = useState(0);
   const [focusKey, setFocusKey] = useState(0);
 
   const load = useCallback(async () => {
@@ -62,7 +64,10 @@ export default function Home() {
     useCallback(() => {
       load();
       setFocusKey((k) => k + 1);
-      if (session?.user.id) unreadCount(session.user.id).then(setUnread);
+      if (session?.user.id) {
+        unreadCount(session.user.id).then(setUnread);
+        inboxUnread().then(setInbox);
+      }
     }, [load, session?.user.id]),
   );
 
@@ -116,6 +121,25 @@ export default function Home() {
       <View style={styles.header}>
         <Gatefold size={22} />
         <Text style={[type.title, { fontSize: 26, flex: 1 }]}>Gatefold</Text>
+        <Pressable
+          testID="open-inbox"
+          onPress={() => router.push("/inbox")}
+          hitSlop={8}
+          style={styles.bell}
+          accessibilityRole="button"
+          accessibilityLabel={t("inbox.title")}
+        >
+          <Ionicons
+            name={inbox ? "chatbubbles" : "chatbubbles-outline"}
+            size={24}
+            color={colors.text}
+          />
+          {inbox ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{inbox > 9 ? "9+" : inbox}</Text>
+            </View>
+          ) : null}
+        </Pressable>
         <Pressable
           testID="open-notifications"
           onPress={() => router.push("/notifications")}

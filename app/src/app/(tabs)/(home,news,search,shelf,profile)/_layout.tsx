@@ -37,6 +37,8 @@ export default function TabStack() {
       <Stack.Screen name="follows" options={pushed} />
       <Stack.Screen name="physical/[username]" options={pushed} />
       <Stack.Screen name="post/[id]" options={pushed} />
+      <Stack.Screen name="inbox/index" options={pushed} />
+      <Stack.Screen name="inbox/[username]" options={pushed} />
     </Stack>
   );
 }

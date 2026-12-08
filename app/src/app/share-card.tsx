@@ -8,7 +8,8 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/auth/AuthProvider';
 import { SendToFriend } from '@/components/SendToFriend';
 import { Button, Screen } from '@/components/ui';
-import { canvasToBlob, downloadBlob, publicUrl, renderCard, shareOrDownload, type CardSpec } from '@/lib/shareCard';
+import { canvasToBlob, cardSize, downloadBlob, publicUrl, renderCard, shareOrDownload, type CardSpec } from '@/lib/shareCard';
+import { track } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
 
@@ -51,18 +52,21 @@ async function load(kind: Kind, id: string, t: TFunction) {
   }
   const { data: r } = await supabase
     .from('reviews')
-    .select('id, body, album:albums(id, title, artist_credit, cover_url, cover_thumb_url), author:profiles!reviews_user_id_fkey(username), listen:listens(rating)')
+    .select('id, body, user_id, album:albums(id, title, artist_credit, cover_url, cover_thumb_url), author:profiles!reviews_user_id_fkey(username), listen:listens(rating)')
     .eq('id', id)
-    .maybeSingle<{ id: string; body: string; album: (AlbumLite & { id: string }) | null; author: { username: string } | null; listen: { rating: number | null } | null }>();
+    .maybeSingle<{ id: string; body: string; user_id: string; album: (AlbumLite & { id: string }) | null; author: { username: string } | null; listen: { rating: number | null } | null }>();
   if (!r?.album) return null;
+  // Reviews written without a diary entry keep the stars in ratings.
+  const { data: rating } = r.listen?.rating ? { data: null } : await supabase.from('ratings').select('value').eq('user_id', r.user_id).eq('album_id', r.album.id).maybeSingle<{ value: number }>();
   const spec: CardSpec = {
     kind: 'review',
     kicker: r.author?.username ? t('share.kickerReviewBy', { username: r.author.username }) : t('share.kickerReview'),
     title: r.album.title,
-    subtitle: r.album.artist_credit,
+    subtitle: t('share.albumBy', { artist: r.album.artist_credit }),
     cover: { url: big(r.album) },
-    rating: r.listen?.rating ?? null,
+    rating: r.listen?.rating ?? rating?.value ?? null,
     body: r.body,
+    byline: r.author?.username ? t('share.kickerReviewBy', { username: r.author.username }) : undefined,
     footer: host,
   };
   return { spec, link: publicUrl(`/album/${r.album.id}`), file: `gatefold-${slug(r.album.title)}.png`, text: `${r.album.title} — Gatefold` };
@@ -83,6 +87,8 @@ export default function ShareCardScreen() {
   const [sending, setSending] = useState(false);
   const [title, setTitle] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
+  const size = cardSize(kind === 'review' ? 'review' : 'collection');
+  const ratio = size.w / size.h;
   const canSend = Boolean(session) && (kind === 'collection' || kind === 'review');
 
   useEffect(() => {
@@ -112,6 +118,7 @@ export default function ShareCardScreen() {
   async function share() {
     if (!img) return;
     const r = await shareOrDownload(img.blob, img.file, img.text);
+    track('share_card', { kind, result: r });
     if (r === 'downloaded') setNote(t('share.downloaded'));
   }
 
@@ -137,13 +144,13 @@ export default function ShareCardScreen() {
       ) : failed ? (
         <Text style={type.body}>{t('share.error')}</Text>
       ) : !img ? (
-        <View style={[styles.preview, styles.center]}>
+        <View style={[styles.preview, { aspectRatio: ratio }, styles.center]}>
           <ActivityIndicator color={colors.accent} />
           <Text style={type.small}>{t('share.making')}</Text>
         </View>
       ) : (
         <>
-          <Image testID="share-preview" source={{ uri: img.uri }} style={styles.preview} resizeMode="contain" accessibilityLabel={t('share.title')} />
+          <Image testID="share-preview" source={{ uri: img.uri }} style={[styles.preview, { aspectRatio: ratio, maxWidth: kind === 'review' ? 340 : 460 }]} resizeMode="contain" accessibilityLabel={t('share.title')} />
           <Button testID="share-image" label={t('share.shareImage')} onPress={share} icon={<Ionicons name="share-outline" size={18} color={colors.accentText} />} />
           <Button variant="secondary" label={t('share.download')} onPress={() => (downloadBlob(img.blob, img.file), setNote(t('share.downloaded')))} />
           {canSend ? (
@@ -151,7 +158,7 @@ export default function ShareCardScreen() {
           ) : null}
           <Button variant="ghost" label={t('share.copyLink')} onPress={copyLink} />
           {note ? <Text style={[type.small, { textAlign: 'center' }]}>{note}</Text> : null}
-          <Text style={[type.small, { textAlign: 'center' }]}>{t('share.hint')}</Text>
+          <Text style={[type.small, { textAlign: 'center' }]}>{kind === 'review' ? t('share.hintStory') : t('share.hint')}</Text>
         </>
       )}
     </Screen>

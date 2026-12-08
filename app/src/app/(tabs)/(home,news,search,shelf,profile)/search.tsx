@@ -10,6 +10,7 @@ import { Cover } from '@/components/Cover';
 import { CoverWall } from '@/components/CoverWall';
 import { Screen } from '@/components/ui';
 import { albumKey, openAlbum, type AlbumRef } from '@/lib/albums';
+import { track } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import type { ArtistHit, Profile, SearchAll, SearchResult, TrackHit } from '@/lib/types';
 import { colors, radius, space, type } from '@/theme';
@@ -33,6 +34,7 @@ export default function Search() {
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const searchTrack = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // One query feeds every section; music, users and collections load in parallel.
   useEffect(() => {
@@ -69,6 +71,9 @@ export default function Search() {
       ]);
       if (id !== requestId.current) return;
       setMusic(m.data && !m.error ? { ...EMPTY, ...m.data } : EMPTY);
+      // One event per finished search (not per keystroke); the text isn't stored.
+      if (searchTrack.current) clearTimeout(searchTrack.current);
+      searchTrack.current = setTimeout(() => track('search', { found: Boolean(m.data?.albums?.length || m.data?.artists?.length || u.data?.length) }), 2000);
       setUsers(u.data ?? []);
       setCollections(c.data ?? []);
       setLoading(false);

@@ -1,6 +1,6 @@
 import '@/i18n';
 
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { Gatefold } from '@/components/Gatefold';
 import { Button } from '@/components/ui';
+import { installAnalytics, trackScreen } from '@/lib/analytics';
 import { installErrorReporting } from '@/lib/errorReporting';
 import { colors, space, type } from '@/theme';
 
@@ -19,6 +20,7 @@ export { ErrorScreen as ErrorBoundary } from '@/components/ErrorScreen';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installErrorReporting();
+installAnalytics();
 
 const navTheme = {
   ...DarkTheme,
@@ -55,6 +57,10 @@ function RootStack() {
   }, [ready]);
 
   const signedIn = Boolean(session);
+  const pathname = usePathname();
+  useEffect(() => {
+    if (signedIn && profile?.onboarded_at) trackScreen(pathname);
+  }, [signedIn, profile?.onboarded_at, pathname]);
   const profileLoading = signedIn && !profile && !profileError;
 
   if (signedIn && profileError) {
@@ -92,9 +98,11 @@ function RootStack() {
         <Stack.Screen name="collection-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="share-card" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="feedback" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
+        <Stack.Screen name="stats" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="write-review" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="post-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
         <Stack.Screen name="taste-edit" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
+        <Stack.Screen name="spotify-import" options={{ headerShown: true, presentation: 'modal', headerBackTitle: '' }} />
       </Stack.Protected>
 
       {/* Public in every state (welcome screen links here). */}

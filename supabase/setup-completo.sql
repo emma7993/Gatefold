@@ -2786,3 +2786,494 @@ alter table public.posts
   add constraint posts_urls_https check (
     (event_url is null or event_url ~ '^https://') and (cover_url is null or cover_url ~ '^https://')
   );
+
+-- ===== 20261208000200_analytics.sql =====
+-- Gatefold · usage analytics, in-house (no third parties).
+--
+-- The app records sessions, screen views and a few key actions of signed-in
+-- people. Only the team can read them, through analytics_summary(). Rows
+-- older than 13 months are deleted. Disclosed in the Aviso de privacidad.
+
+create table public.app_events (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null default auth.uid() references public.profiles on delete cascade,
+  session_id  uuid not null,
+  name        text not null check (name ~ '^[a-z_]{2,40}$'),
+  screen      text check (char_length(screen) <= 120),
+  props       jsonb not null default '{}'::jsonb check (pg_column_size(props) <= 2000),
+  platform    text check (platform in ('web', 'ios', 'android')),
+  created_at  timestamptz not null default now()
+);
+create index app_events_created on public.app_events (created_at);
+create index app_events_user on public.app_events (user_id, created_at);
+
+alter table public.app_events enable row level security;
+create policy "app_events: send own" on public.app_events
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "app_events: team reads" on public.app_events
+  for select to authenticated using ((select public.is_staff()));
+grant insert, select on public.app_events to authenticated;
+
+-- Nobody floods it: at most 1000 events per person per hour.
+create trigger app_events_limit before insert on public.app_events
+  for each row execute function public.limit_inserts_per_hour('user_id', '1000');
+
+-- Everything the team's stats screen shows, in one call.
+create or replace function public.analytics_summary(p_days integer default 30)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  days integer := least(greatest(coalesce(p_days, 30), 7), 180);
+  since timestamptz := date_trunc('day', now()) - make_interval(days => days - 1);
+  result jsonb;
+begin
+  if not (select public.is_staff()) then
+    raise exception 'team only' using errcode = '42501';
+  end if;
+
+  select jsonb_build_object(
+    'generated_at', now(),
+    'users_total', (select count(*) from public.profiles where onboarded_at is not null),
+    'users_new_7d', (select count(*) from public.profiles where onboarded_at > now() - interval '7 days'),
+    'active_1d', (select count(distinct user_id) from public.app_events where created_at > now() - interval '1 day'),
+    'active_7d', (select count(distinct user_id) from public.app_events where created_at > now() - interval '7 days'),
+    'active_30d', (select count(distinct user_id) from public.app_events where created_at > now() - interval '30 days'),
+    -- Of people who joined 7-60 days ago: how many came back on day 7 or later.
+    'retention_d7', (
+      select case when count(*) = 0 then null else round(100.0 * count(*) filter (where back) / count(*)) end
+      from (
+        select p.id, exists (
+          select 1 from public.app_events e
+          where e.user_id = p.id and e.created_at >= p.onboarded_at + interval '7 days'
+        ) as back
+        from public.profiles p
+        where p.onboarded_at between now() - interval '60 days' and now() - interval '7 days'
+      ) x
+    ),
+    -- Of people who joined in the last 30 days: how many rated or saved a record.
+    'activation', (
+      select case when count(*) = 0 then null else round(100.0 * count(*) filter (where active) / count(*)) end
+      from (
+        select p.id, (exists (select 1 from public.ratings r where r.user_id = p.id)
+                      or exists (select 1 from public.collection_albums ca where ca.added_by = p.id)) as active
+        from public.profiles p
+        where p.onboarded_at > now() - interval '30 days'
+      ) x
+    ),
+    'avg_session_min', (
+      select round((avg(extract(epoch from (last_at - first_at))) / 60)::numeric, 1)
+      from (
+        select min(created_at) first_at, max(created_at) last_at
+        from public.app_events where created_at > now() - interval '7 days'
+        group by session_id having count(*) > 1
+      ) s
+    ),
+    'daily', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'users', coalesce(u.users, 0), 'sessions', coalesce(u.sessions, 0)) order by d), '[]'::jsonb)
+      from generate_series(since, date_trunc('day', now()), interval '1 day') d
+      left join (
+        select date_trunc('day', created_at) as d0, count(distinct user_id) users, count(distinct session_id) sessions
+        from public.app_events where created_at >= since group by 1
+      ) u on u.d0 = d
+    ),
+    'screens', (
+      select coalesce(jsonb_agg(jsonb_build_object('screen', screen, 'views', views, 'users', users) order by views desc), '[]'::jsonb)
+      from (
+        select screen, count(*) views, count(distinct user_id) users
+        from public.app_events
+        where name = 'screen_view' and created_at > now() - interval '7 days' and screen is not null
+        group by screen order by views desc limit 15
+      ) s
+    ),
+    'events', (
+      select coalesce(jsonb_agg(jsonb_build_object('name', name, 'count', n, 'users', users) order by n desc), '[]'::jsonb)
+      from (
+        select name, count(*) n, count(distinct user_id) users
+        from public.app_events
+        where name not in ('screen_view', 'session_start') and created_at > now() - interval '7 days'
+        group by name order by n desc limit 20
+      ) s
+    )
+  ) into result;
+
+  return result;
+end $$;
+revoke execute on function public.analytics_summary(integer) from public, anon;
+grant execute on function public.analytics_summary(integer) to authenticated;
+
+-- Old events are cleared together with the other housekeeping.
+create or replace function public.hit_rate_limit(p_bucket text, p_key text, p_max integer, p_window_seconds integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  w timestamptz := to_timestamp(floor(extract(epoch from now()) / greatest(p_window_seconds, 1)) * greatest(p_window_seconds, 1));
+  n integer;
+begin
+  insert into public.rate_limits as r (bucket, key, window_start, hits)
+  values (left(p_bucket, 40), left(p_key, 80), w, 1)
+  on conflict (bucket, key, window_start) do update set hits = r.hits + 1
+  returning hits into n;
+
+  if random() < 0.02 then
+    delete from public.rate_limits where window_start < now() - interval '2 days';
+    delete from public.catalog_search_cache
+     where fetched_at < now() - interval '8 days'
+        or (q like 'home:%' and fetched_at < now() - interval '1 day');
+    delete from public.app_events where created_at < now() - interval '13 months';
+  end if;
+  return n <= p_max;
+end $$;
+revoke execute on function public.hit_rate_limit(text, text, integer, integer) from public, anon, authenticated;
+grant execute on function public.hit_rate_limit(text, text, integer, integer) to service_role;
+
+-- ===== 20261208000300_inbox.sql =====
+-- Gatefold · Mensajes: the records, collections and reviews people send you
+-- become conversations, and you can answer with text.
+--
+-- shares gains kind 'text' (no subject) and read_at. You can write to people
+-- you follow, and answer anyone who already wrote to you. Never across a block.
+
+alter table public.shares alter column subject_id drop not null;
+alter table public.shares drop constraint if exists shares_kind_check;
+alter table public.shares add constraint shares_kind_check
+  check (kind in ('album', 'collection', 'review', 'shelf', 'text'));
+alter table public.shares add constraint shares_subject_check
+  check ((kind = 'text') = (subject_id is null));
+alter table public.shares add constraint shares_text_check
+  check (kind <> 'text' or char_length(btrim(message)) between 1 and 500);
+alter table public.shares add column read_at timestamptz;
+create index shares_unread on public.shares (recipient_id) where read_at is null;
+
+drop policy if exists "shares: send to people you follow" on public.shares;
+create policy "shares: send to people you follow or who wrote to you" on public.shares
+  for insert with check (
+    sender_id = (select auth.uid())
+    and not public.is_blocked_between((select auth.uid()), recipient_id)
+    and (
+      exists (select 1 from public.follows f where f.follower_id = (select auth.uid()) and f.followee_id = recipient_id)
+      or exists (select 1 from public.shares s where s.sender_id = shares.recipient_id and s.recipient_id = (select auth.uid()))
+    )
+  );
+
+-- A chat needs a bit more room than "send a record": 200 per hour.
+create or replace function public.shares_guard()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if (select count(*) from public.shares
+       where sender_id = new.sender_id and created_at > now() - interval '1 hour') >= 200 then
+    raise exception 'too many shares' using errcode = '54000';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.shares_guard() from public, anon, authenticated;
+
+-- Text replies show up in Mensajes (with its badge), not in Notificaciones.
+create or replace function public.shares_notify()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if new.kind <> 'text' then
+    perform public.notify(new.recipient_id, new.sender_id, 'share', new.id);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.shares_notify() from public, anon, authenticated;
+
+-- One row per conversation: the other person, the last item and how many are unread.
+create or replace function public.inbox_threads()
+returns table (other_id uuid, last_id uuid, last_kind text, last_message text, last_from_me boolean, last_at timestamptz, unread integer)
+language sql
+stable
+set search_path = ''
+as $$
+  with mine as (
+    select s.*, case when s.sender_id = (select auth.uid()) then s.recipient_id else s.sender_id end as other
+    from public.shares s
+    where s.sender_id = (select auth.uid()) or s.recipient_id = (select auth.uid())
+  )
+  select distinct on (m.other)
+    m.other, m.id, m.kind, m.message, m.sender_id = (select auth.uid()), m.created_at,
+    (select count(*)::int from mine u where u.other = m.other and u.recipient_id = (select auth.uid()) and u.read_at is null)
+  from mine m
+  where not public.is_blocked_between((select auth.uid()), m.other)
+  order by m.other, m.created_at desc
+$$;
+revoke execute on function public.inbox_threads() from public, anon;
+grant execute on function public.inbox_threads() to authenticated;
+
+-- Opening a conversation marks what they sent you as read.
+create or replace function public.mark_thread_read(p_other uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.shares set read_at = now()
+  where recipient_id = (select auth.uid()) and sender_id = p_other and read_at is null
+$$;
+revoke execute on function public.mark_thread_read(uuid) from public, anon;
+grant execute on function public.mark_thread_read(uuid) to authenticated;
+
+create or replace function public.inbox_unread()
+returns integer
+language sql
+stable
+set search_path = ''
+as $$
+  select count(*)::int from public.shares s
+  where s.recipient_id = (select auth.uid()) and s.read_at is null
+    and not public.is_blocked_between((select auth.uid()), s.sender_id)
+$$;
+revoke execute on function public.inbox_unread() from public, anon;
+grant execute on function public.inbox_unread() to authenticated;
+
+-- ===== 20261208000400_follow_notifications.sql =====
+-- Gatefold · Notificaciones de lo que sigues:
+--   post          the team published a news post / list / event (everyone)
+--   post_mention  someone @mentioned you in a comment on a news post
+--   friend_review someone you follow wrote a review
+--   new_release   an artist among your favourites released an album or EP
+-- (Apply the ALTER TYPEs on their own first: an enum value can't be used in
+-- the same transaction that adds it.)
+alter type public.notification_type add value if not exists 'post';
+alter type public.notification_type add value if not exists 'post_mention';
+alter type public.notification_type add value if not exists 'friend_review';
+alter type public.notification_type add value if not exists 'new_release';
+
+-- New releases have no person behind them.
+alter table public.notifications alter column actor_id drop not null;
+
+-- 1 · Team posts ------------------------------------------------------------------
+-- Everyone hears about a post once, when it goes live. Scheduled posts
+-- (published_at in the future) are picked up by notify_due_posts() every hour.
+alter table public.posts add column if not exists notified_at timestamptz;
+
+create or replace function public.notify_post(p public.posts)
+returns void
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  insert into public.notifications (recipient_id, actor_id, type, subject_id)
+  select pr.id, p.author_id, 'post', p.id
+    from public.profiles pr
+   where pr.onboarded_at is not null
+     and pr.id is distinct from p.author_id
+     and (p.author_id is null or not public.blocked_pair(pr.id, p.author_id));
+  update public.posts set notified_at = now() where id = p.id;
+end $$;
+revoke execute on function public.notify_post(public.posts) from public, anon, authenticated;
+
+create or replace function public.posts_notify()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if new.notified_at is null and new.published_at is not null and new.published_at <= now() then
+    perform public.notify_post(new);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.posts_notify() from public, anon, authenticated;
+
+drop trigger if exists posts_notify on public.posts;
+create trigger posts_notify after insert or update of published_at on public.posts
+for each row execute function public.posts_notify();
+
+-- Posts that were already live before this migration don't notify anyone.
+update public.posts set notified_at = coalesce(published_at, now())
+ where notified_at is null and published_at is not null and published_at <= now();
+
+create or replace function public.notify_due_posts()
+returns integer
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  p public.posts;
+  n integer := 0;
+begin
+  for p in
+    select * from public.posts
+     where notified_at is null and published_at is not null and published_at <= now()
+       and published_at > now() - interval '3 days'
+  loop
+    perform public.notify_post(p);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.notify_due_posts() from public, anon, authenticated;
+
+-- 2 · @mentions in news comments ------------------------------------------------
+create or replace function public.post_comment_mentions()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  target uuid;
+begin
+  for target in
+    select p.id from public.profiles p
+     where p.username::text = any(public.mentioned_usernames(new.body))
+  loop
+    perform public.notify(target, new.user_id, 'post_mention', new.post_id);
+  end loop;
+  return null;
+end $$;
+revoke execute on function public.post_comment_mentions() from public, anon, authenticated;
+
+drop trigger if exists post_comments_mentions on public.post_comments;
+create trigger post_comments_mentions after insert on public.post_comments
+for each row execute function public.post_comment_mentions();
+
+-- 3 · Reviews by people you follow ------------------------------------------------
+-- Followers can always see what the author posts, private account or not.
+-- At most one unread "friend_review" per author every 3 hours (no floods when
+-- someone reviews a whole discography in one sitting).
+create or replace function public.reviews_notify_followers()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  insert into public.notifications (recipient_id, actor_id, type, subject_id)
+  select f.follower_id, new.user_id, 'friend_review', new.id
+    from public.follows f
+   where f.followee_id = new.user_id
+     and f.follower_id <> new.user_id
+     and not public.blocked_pair(f.follower_id, new.user_id)
+     and not exists (
+       select 1 from public.notifications n
+        where n.recipient_id = f.follower_id and n.actor_id = new.user_id
+          and n.type = 'friend_review' and n.read_at is null
+          and n.created_at > now() - interval '3 hours');
+  return null;
+end $$;
+revoke execute on function public.reviews_notify_followers() from public, anon, authenticated;
+
+drop trigger if exists reviews_notify_followers on public.reviews;
+create trigger reviews_notify_followers after insert on public.reviews
+for each row execute function public.reviews_notify_followers();
+
+-- 4 · New releases from favourite artists -----------------------------------------
+-- The release-radar edge function checks Deezer once a day for the artists
+-- people chose as favourites and hands new albums / EPs to record_releases().
+create table if not exists public.artist_releases (
+  id                uuid primary key default gen_random_uuid(),
+  deezer_album_id   bigint not null unique,
+  deezer_artist_id  bigint not null,
+  artist_name       text not null check (char_length(artist_name) <= 200),
+  title             text not null check (char_length(title) <= 300),
+  cover_url         text check (cover_url is null or cover_url ~ '^https://'),
+  record_type       text not null default 'album' check (record_type in ('album', 'ep')),
+  release_date      date not null,
+  created_at        timestamptz not null default now()
+);
+create index if not exists artist_releases_artist on public.artist_releases (deezer_artist_id, release_date desc);
+
+alter table public.artist_releases enable row level security;
+drop policy if exists "artist_releases: everyone reads" on public.artist_releases;
+create policy "artist_releases: everyone reads" on public.artist_releases
+  for select to anon, authenticated using (true);
+grant select on public.artist_releases to anon, authenticated;
+grant all on public.artist_releases to service_role;
+
+-- Distinct favourite artists (Deezer ids) for the radar to check.
+create or replace function public.favourite_artists()
+returns table (deezer_id bigint, name text, fans integer)
+language sql stable security definer
+set search_path = ''
+as $$
+  select (a->>'deezer_id')::bigint, min(a->>'name'), count(*)::integer
+    from public.user_taste t, jsonb_array_elements(t.artists) a
+   where a ? 'deezer_id' and (a->>'deezer_id') ~ '^\d{1,12}$'
+   group by 1
+   order by 3 desc
+$$;
+revoke execute on function public.favourite_artists() from public, anon, authenticated;
+grant execute on function public.favourite_artists() to service_role;
+
+-- Stores releases (ignores ones we already know) and notifies each fan once.
+-- p: [{deezer_album_id, deezer_artist_id, artist_name, title, cover_url, record_type, release_date}]
+create or replace function public.record_releases(p jsonb)
+returns integer
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  r public.artist_releases;
+  n integer := 0;
+begin
+  for r in
+    insert into public.artist_releases (deezer_album_id, deezer_artist_id, artist_name, title, cover_url, record_type, release_date)
+    select (x->>'deezer_album_id')::bigint, (x->>'deezer_artist_id')::bigint, left(x->>'artist_name', 200), left(x->>'title', 300),
+           nullif(x->>'cover_url', ''), coalesce(x->>'record_type', 'album'), (x->>'release_date')::date
+      from jsonb_array_elements(p) x
+     where (x->>'release_date')::date between current_date - 14 and current_date
+    on conflict (deezer_album_id) do nothing
+    returning *
+  loop
+    insert into public.notifications (recipient_id, actor_id, type, subject_id)
+    select t.user_id, null, 'new_release', r.id
+      from public.user_taste t
+     where t.artists @> jsonb_build_array(jsonb_build_object('deezer_id', r.deezer_artist_id));
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.record_releases(jsonb) from public, anon, authenticated;
+grant execute on function public.record_releases(jsonb) to service_role;
+
+-- 5 · Schedules (pg_cron where available; local tests skip this) ------------------
+-- Every hour: scheduled posts that went live. Every day at 14:10 UTC (8:10 in
+-- Mexico City): the release radar, called through pg_net with the shared secret.
+do $do$
+begin
+  if not exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    return;
+  end if;
+  create extension if not exists pg_cron;
+  perform cron.unschedule(jobid) from cron.job where jobname in ('gatefold-due-posts', 'gatefold-release-radar');
+  perform cron.schedule('gatefold-due-posts', '7 * * * *', 'select public.notify_due_posts()');
+  perform cron.schedule('gatefold-release-radar', '10 14 * * *', 'select public.run_release_radar()');
+exception when others then
+  raise warning 'pg_cron not set up: %', sqlerrm;
+end $do$;
+
+create or replace function public.run_release_radar()
+returns void
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  secret text;
+begin
+  if to_regnamespace('net') is null or to_regnamespace('vault') is null then
+    return;
+  end if;
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1'
+    into secret using 'team_notify_secret';
+  if secret is null then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 120000)'
+    using 'https://hxxtsanertauqktoumre.supabase.co/functions/v1/release-radar',
+          '{}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-notify-secret', secret);
+end $$;
+revoke execute on function public.run_release_radar() from public, anon, authenticated;

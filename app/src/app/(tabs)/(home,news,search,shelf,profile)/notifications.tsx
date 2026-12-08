@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
 import { Cover } from '@/components/Cover';
 import { EmptyState, Screen } from '@/components/ui';
+import { openAlbum } from '@/lib/albums';
 import { friendlyError } from '@/lib/errors';
 import { timeAgo } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
@@ -13,13 +15,14 @@ import { colors, radius, space, type } from '@/theme';
 
 type Note = {
   id: number;
-  type: 'follow' | 'follow_request' | 'follow_accepted' | 'review_like' | 'review_comment' | 'collection_like' | 'share' | 'mention';
+  type: 'follow' | 'follow_request' | 'follow_accepted' | 'review_like' | 'review_comment' | 'collection_like' | 'share' | 'mention' | 'post' | 'post_mention' | 'friend_review' | 'new_release';
   subject_id: string | null;
   read_at: string | null;
   created_at: string;
   actor: { id: string; username: string | null; display_name: string | null; avatar_url: string | null } | null;
 };
 type ShareRef = { id: string; kind: 'album' | 'collection' | 'review' | 'shelf'; subject_id: string; message: string | null; title?: string; cover?: string | null };
+type Release = { id: string; deezer_album_id: number; artist_name: string; title: string; cover_url: string | null; record_type: string };
 type ReviewRef = { id: string; album: { title: string; cover_thumb_url: string | null; cover_url: string | null } | null };
 
 // Notifications: follows, follow requests (accept / reject), likes and comments.
@@ -29,6 +32,8 @@ export default function Notifications() {
   const [reviews, setReviews] = useState<Record<string, ReviewRef>>({});
   const [collections, setCollections] = useState<Record<string, string>>({});
   const [shares, setShares] = useState<Record<string, ShareRef>>({});
+  const [posts, setPosts] = useState<Record<string, string>>({});
+  const [releases, setReleases] = useState<Record<string, Release>>({});
   const [answered, setAnswered] = useState<Record<number, 'accepted' | 'rejected'>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -40,13 +45,24 @@ export default function Notifications() {
       .limit(100)
       .returns<Note[]>();
     const list = data ?? [];
-    const reviewIds = [...new Set(list.filter((n) => n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention').map((n) => n.subject_id!))];
+    const reviewIds = [...new Set(list.filter((n) => n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention' || n.type === 'friend_review').map((n) => n.subject_id!))];
+    const postIds = [...new Set(list.filter((n) => (n.type === 'post' || n.type === 'post_mention') && n.subject_id).map((n) => n.subject_id!))];
+    const releaseIds = [...new Set(list.filter((n) => n.type === 'new_release' && n.subject_id).map((n) => n.subject_id!))];
     const collectionIds = [...new Set(list.filter((n) => n.type === 'collection_like').map((n) => n.subject_id!))];
     const [{ data: revs }, { data: cols }] = await Promise.all([
       reviewIds.length ? supabase.from('reviews').select('id, album:albums(title, cover_thumb_url, cover_url)').in('id', reviewIds).returns<ReviewRef[]>() : Promise.resolve({ data: [] as ReviewRef[] }),
       collectionIds.length ? supabase.from('collections').select('id, title').in('id', collectionIds) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
     ]);
     setReviews(Object.fromEntries((revs ?? []).map((r) => [r.id, r])));
+    // News posts and new releases.
+    const [{ data: ps }, { data: rel }] = await Promise.all([
+      postIds.length ? supabase.from('posts').select('id, title').in('id', postIds) : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+      releaseIds.length
+        ? supabase.from('artist_releases').select('id, deezer_album_id, artist_name, title, cover_url, record_type').in('id', releaseIds).returns<Release[]>()
+        : Promise.resolve({ data: [] as Release[] }),
+    ]);
+    setPosts(Object.fromEntries((ps ?? []).map((x) => [x.id, x.title])));
+    setReleases(Object.fromEntries((rel ?? []).map((x) => [x.id, x])));
     // Shares: the record, collection or review someone sent me.
     const shareIds = list.filter((n) => n.type === 'share' && n.subject_id).map((n) => n.subject_id!);
     if (shareIds.length) {
@@ -96,7 +112,10 @@ export default function Notifications() {
     if (sh?.kind === 'collection') return router.push({ pathname: '/collection/[id]', params: { id: sh.subject_id } });
     if (sh?.kind === 'shelf' && sh.title) return router.push({ pathname: '/physical/[username]', params: { username: sh.title } });
     if (sh?.kind === 'review') return router.push({ pathname: '/review/[id]', params: { id: sh.subject_id } });
-    if ((n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention') && n.subject_id) return router.push({ pathname: '/review/[id]', params: { id: n.subject_id } });
+    if ((n.type === 'post' || n.type === 'post_mention') && n.subject_id) return router.push({ pathname: '/post/[id]', params: { id: n.subject_id } });
+    const rel = n.type === 'new_release' && n.subject_id ? releases[n.subject_id] : undefined;
+    if (rel) return void openAlbum({ deezer_id: rel.deezer_album_id });
+    if ((n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention' || n.type === 'friend_review') && n.subject_id) return router.push({ pathname: '/review/[id]', params: { id: n.subject_id } });
     if (n.type === 'collection_like' && n.subject_id) return router.push({ pathname: '/collection/[id]', params: { id: n.subject_id } });
     if (n.actor?.username) router.push({ pathname: '/u/[username]', params: { username: n.actor.username } });
   }
@@ -146,18 +165,34 @@ export default function Notifications() {
           {rest.map((n) => {
             const review = n.subject_id ? reviews[n.subject_id] : undefined;
             const share = n.type === 'share' && n.subject_id ? shares[n.subject_id] : undefined;
-            const cover = share ? share.cover : review?.album ? review.album.cover_thumb_url ?? review.album.cover_url : undefined;
+            const release = n.type === 'new_release' && n.subject_id ? releases[n.subject_id] : undefined;
+            const postTitle = n.subject_id ? posts[n.subject_id] : undefined;
+            const cover = release ? release.cover_url : share ? share.cover : review?.album ? review.album.cover_thumb_url ?? review.album.cover_url : undefined;
+            const who = n.type === 'new_release' ? (release?.artist_name ?? '') : n.actor ? n.actor.display_name || `@${n.actor.username}` : 'Gatefold';
             const detail =
+              n.type === 'new_release' ? (release ? t(release.record_type === 'ep' ? 'notifications.new_release_ep' : 'notifications.new_release', { title: release.title }) : t('notifications.new_release_plain')) :
+              n.type === 'post' ? (postTitle ? t('notifications.post', { title: postTitle }) : t('notifications.post_plain')) :
+              n.type === 'post_mention' ? (postTitle ? t('notifications.post_mention', { title: postTitle }) : t('notifications.mention_plain')) :
               n.type === 'share' ? (share?.title ? t(`notifications.share_${share.kind}`, { title: share.title }) : t('notifications.share_plain')) :
               n.type === 'collection_like' ? (n.subject_id && collections[n.subject_id] ? t('notifications.collection_like', { title: collections[n.subject_id] }) : t('notifications.collection_like_plain'))
-              : n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention' ? (review?.album?.title ? t(`notifications.${n.type}`, { title: review.album.title }) : t(`notifications.${n.type}_plain`))
+              : n.type === 'review_like' || n.type === 'review_comment' || n.type === 'mention' || n.type === 'friend_review' ? (review?.album?.title ? t(`notifications.${n.type}`, { title: review.album.title }) : t(`notifications.${n.type}_plain`))
               : t(`notifications.${n.type}`);
             return (
               <Pressable key={n.id} onPress={() => open(n)} style={[styles.row, !n.read_at && styles.unread]} accessibilityRole="button" testID={`note-${n.id}`}>
-                <Avatar url={n.actor?.avatar_url} name={n.actor?.display_name || n.actor?.username} size={40} />
+                {n.type === 'new_release' ? (
+                  <View style={styles.icon}>
+                    <Ionicons name="sparkles" size={18} color={colors.accent} />
+                  </View>
+                ) : n.actor ? (
+                  <Avatar url={n.actor.avatar_url} name={n.actor.display_name || n.actor.username} size={40} />
+                ) : (
+                  <View style={styles.icon}>
+                    <Ionicons name="newspaper-outline" size={18} color={colors.accent} />
+                  </View>
+                )}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.text} numberOfLines={3}>
-                    <Text style={styles.name}>{n.actor?.display_name || `@${n.actor?.username}`}</Text> {detail}
+                    <Text style={styles.name}>{who}</Text> {detail}
                   </Text>
                   {share?.message ? <Text style={styles.quote} numberOfLines={4}>“{share.message}”</Text> : null}
                   <Text style={type.small}>{timeAgo(n.created_at, i18n.language)}</Text>
@@ -175,6 +210,7 @@ export default function Notifications() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.sm, borderRadius: radius.md },
   unread: { backgroundColor: colors.surface },
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   text: { flex: 1, color: colors.textMuted, fontSize: 14, lineHeight: 19 },
   name: { color: colors.text, fontWeight: '700' },

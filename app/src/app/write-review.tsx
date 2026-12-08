@@ -9,6 +9,7 @@ import { MentionSuggestions } from '@/components/Mentions';
 import { StarsInput } from '@/components/Stars';
 import { Button, Field, Screen } from '@/components/ui';
 import { localDate } from '@/lib/albums';
+import { track } from '@/lib/analytics';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { Album } from '@/lib/types';
@@ -92,6 +93,7 @@ export default function WriteReview() {
       setError(friendlyError(e));
       return;
     }
+    track('review_posted', { editing, rated: rating !== null, with_text: Boolean(body), dated: Boolean(date) });
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: '/album/[id]', params: { id: album.id } });
   }

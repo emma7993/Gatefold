@@ -306,6 +306,17 @@ export function ProfileView({ username }: { username: string }) {
           <Ionicons name="share-outline" size={20} color={colors.text} />
         </Pressable>
         {follow !== 'self' && me ? (
+          <Pressable
+            testID="profile-message"
+            accessibilityRole="button"
+            accessibilityLabel={t('inbox.message')}
+            onPress={() => router.push({ pathname: '/inbox/[username]', params: { username: profile.username } })}
+            style={styles.shareButton}
+          >
+            <Ionicons name="chatbubble-outline" size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
+        {follow !== 'self' && me ? (
           <Pressable testID="profile-more" accessibilityRole="button" accessibilityLabel={t('report.more')} onPress={() => setMenu(true)} style={styles.shareButton}>
             <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
           </Pressable>

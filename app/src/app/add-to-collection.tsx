@@ -11,6 +11,7 @@ import { MentionSuggestions } from '@/components/Mentions';
 import { StarsInput } from '@/components/Stars';
 import { Button, Field, Screen, ToggleRow } from '@/components/ui';
 import { albumKey, ensureAlbumId, localDate } from '@/lib/albums';
+import { track } from '@/lib/analytics';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { Album, SearchResult } from '@/lib/types';
@@ -192,6 +193,7 @@ export default function AddToCollection() {
       setError(friendlyError(rpcError));
       return;
     }
+    track('album_saved', { updating, rated: rating !== null, reviewed: Boolean(review.trim()), formats: formats.size, collections: ids.length + (newPublicName ? 1 : 0), listen_later: listenLater, scanned: Boolean(params.releaseId) });
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: '/album/[id]', params: { id: album.id } });
   }

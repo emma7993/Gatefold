@@ -123,7 +123,11 @@ export default function Settings() {
       </View>
 
       <Button variant="secondary" label={t('taste.edit')} onPress={() => router.push('/taste-edit')} />
+      <Button testID="open-spotify-import" variant="secondary" label={t('spotify.open')} onPress={() => router.push('/spotify-import')} />
       <Button variant="secondary" label={t('feedback.title')} onPress={() => router.push('/feedback')} />
+      {profile?.role === 'staff' || profile?.role === 'curator' ? (
+        <Button testID="open-stats" variant="secondary" label={t('stats.open')} onPress={() => router.push('/stats')} />
+      ) : null}
 
       <Section title={t('settings.account')}>
         {isGuest ? (

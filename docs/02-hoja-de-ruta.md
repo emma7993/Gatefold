@@ -40,7 +40,7 @@ Estado al 2 dic 2026. Lo hecho está en el README («Estado»). Aquí va lo que 
 - Pendiente (rendimiento, con miles de usuarios): envolver auth.uid() en (select auth.uid()) en las políticas antiguas y juntar políticas permisivas duplicadas (avisos auth_rls_initplan y multiple_permissive_policies).
 - Hecho: errores automáticos sin servicios externos: tabla app_errors agrupada por huella, correo al equipo la primera vez que aparece cada error.
 - Hecho: plan gratuito de Supabase: ping diario desde el Worker (cron) para que el proyecto no se pause.
-- Pendiente: respaldos fuera de Supabase (el plan gratuito no los incluye): pg_dump semanal con GitHub Actions cuando haya usuarios reales; «Enviar como» en Gmail con Resend (opcional).
+- Hecho: respaldo semanal cifrado (GitHub Actions, .github/workflows/backup.yml, se guarda 90 días). Falta agregar los secretos SUPABASE_DB_URL y BACKUP_PASSPHRASE en GitHub. Pendiente opcional: «Enviar como» en Gmail con Resend.
 
 ## Recomendaciones · etapa 2 (cuando haya más usuarios)
 - **«A quienes les gustó esto, también les gustó…»**: filtrado colaborativo con calificaciones y colecciones de la comunidad (funciona bien desde unos cientos de usuarios activos; sembrar curadores en la beta).
@@ -66,6 +66,14 @@ Objetivo: identificar y premiar a los fans más fieles, y darle a los artistas u
 - **Promociones especiales** de sellos, tiendas y festivales dirigidas a los superfans (con consentimiento publicitario).
 - Cuidar el diseño contra trampas (puntos solo por acciones verificables; límites diarios).
 - Encaja con el plan de negocio: Nivel Patrón, afiliados de vinilos, herramientas para artistas y alianzas.
+
+## Mensajes, avisos y Spotify ✅ (8 dic 2026)
+- Hecho: Mensajes (ícono junto a la campana y botón en cada perfil): lo que te envían (discos, colecciones, reseñas, colección física) se agrupa por persona y se puede responder con texto. Puedes escribir a quien sigues o a quien ya te escribió; nunca entre personas bloqueadas.
+- Hecho: notificaciones nuevas: noticias del equipo (al publicarse, también las programadas), menciones en comentarios de noticias, reseñas de quien sigues (máx. una cada 3 h por persona) y estrenos de tus artistas favoritos (función release-radar, diaria con pg_cron).
+- Hecho: importar desde Spotify con el archivo de «Descargar tus datos»: se lee en el dispositivo, agrega artistas favoritos y muestra los discos que más escuchas.
+- Hecho: estadísticas internas de uso (tabla app_events, pantalla «Estadísticas» para el equipo): activos por día/semana/mes, retención, activación, pantallas y acciones.
+- Hecho: la tarjeta para compartir reseñas es una historia 9:16 con la portada difuminada de fondo.
+- Pendiente: notificaciones push (los tokens ya se guardan); mensajes en tiempo real (hoy se actualizan al abrir la conversación).
 
 ## Seguridad ✅ (8 dic 2026)
 - Hecho: se quitó el traspaso de sesión desde la dirección vieja (el token viajaba en la URL y la app aceptaba cualquiera). workers.dev redirige con 301 y pide iniciar sesión de nuevo.

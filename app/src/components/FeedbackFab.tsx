@@ -23,6 +23,8 @@ export function areaFor(path: string) {
 export function FeedbackFab({ bottom }: { bottom: number }) {
   const { t } = useTranslation();
   const path = usePathname();
+  // A conversation has its own composer at the bottom; the button would cover "Enviar".
+  if (/^\/inbox\/./.test(path)) return null;
   return (
     <Pressable
       testID="open-feedback"

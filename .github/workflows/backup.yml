@@ -1,0 +1,85 @@
+# Respaldo semanal de la base de datos de Gatefold.
+#
+# Cada domingo hace un pg_dump completo (estructura + datos + usuarios de auth),
+# lo cifra con una contraseña (AES-256, gpg) y lo guarda 90 días como artefacto
+# de esta ejecución en GitHub. Sin la contraseña el archivo no se puede abrir.
+#
+# Secretos que hay que agregar en GitHub → Settings → Secrets and variables → Actions:
+#   SUPABASE_DB_URL     Cadena de conexión "Session pooler" de Supabase
+#                       (Project Settings → Database → Connect), con la contraseña.
+#   BACKUP_PASSPHRASE   Una contraseña larga que solo tú guardes (p. ej. en tu gestor
+#                       de contraseñas). Si la pierdes, los respaldos no sirven.
+#
+# Restaurar (en tu computadora, con PostgreSQL 17):
+#   gpg --decrypt gatefold-AAAA-MM-DD.dump.gpg > gatefold.dump
+#   pg_restore --no-owner --no-privileges -d "<cadena de un proyecto nuevo>" gatefold.dump
+name: Respaldo semanal
+
+on:
+  schedule:
+    - cron: '23 9 * * 0' # domingo 9:23 UTC (3:23 en CDMX)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Revisar secretos
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PASS" ]; then
+            echo "::error::Faltan los secretos SUPABASE_DB_URL y/o BACKUP_PASSPHRASE"
+            exit 1
+          fi
+
+      - name: Instalar cliente de PostgreSQL 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Respaldar y cifrar
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          day=$(date -u +%F)
+          # Formato custom (comprimido). Incluye auth (usuarios) y storage (metadatos);
+          # los archivos de storage (avatares, portadas) viven aparte en Supabase.
+          /usr/lib/postgresql/17/bin/pg_dump "$DB" \
+            --format=custom --compress=9 --no-owner --no-privileges \
+            --schema=public --schema=auth --schema=storage \
+            --file=gatefold.dump
+          size=$(stat -c %s gatefold.dump)
+          if [ "$size" -lt 10000 ]; then echo "::error::El respaldo salió vacío ($size bytes)"; exit 1; fi
+          # Lista de lo que trae, para revisar sin descifrar los datos.
+          /usr/lib/postgresql/17/bin/pg_restore --list gatefold.dump | grep -c "TABLE DATA" > tables.txt
+          printf '%s' "$PASS" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "gatefold-$day.dump.gpg" gatefold.dump
+          shred -u gatefold.dump
+          echo "DAY=$day" >> "$GITHUB_ENV"
+          echo "Respaldo $day: $(du -h gatefold-$day.dump.gpg | cut -f1) cifrado, $(cat tables.txt) tablas con datos" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el respaldo (90 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatefold-${{ env.DAY }}
+          path: gatefold-${{ env.DAY }}.dump.gpg
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0
