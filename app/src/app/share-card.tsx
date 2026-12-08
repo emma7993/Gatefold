@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { SendToFriend } from '@/components/SendToFriend';
 import { Button, Screen } from '@/components/ui';
-import { canvasToBlob, cardSize, downloadBlob, publicUrl, renderCard, shareOrDownload, type CardSpec } from '@/lib/shareCard';
+import { canvasToBlob, cardSize, downloadBlob, publicUrl, CARD_LAYOUTS, renderCard, shareOrDownload, type CardLayout, type CardSpec } from '@/lib/shareCard';
 import { track } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -87,6 +87,8 @@ export default function ShareCardScreen() {
   const [sending, setSending] = useState(false);
   const [title, setTitle] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
+  const [data, setData] = useState<Awaited<ReturnType<typeof load>>>(null);
+  const [layout, setLayout] = useState<CardLayout>('grid9');
   const size = cardSize(kind === 'review' ? 'review' : 'collection');
   const ratio = size.w / size.h;
   const canSend = Boolean(session) && (kind === 'collection' || kind === 'review');
@@ -96,16 +98,14 @@ export default function ShareCardScreen() {
     let alive = true;
     (async () => {
       try {
-        const data = await load(kind, id, t);
-        if (!data) throw new Error('not found');
-        if (alive) setTitle(data.spec.title);
+        const d = await load(kind, id, t);
+        if (!d) throw new Error('not found');
+        if (alive) setTitle(d.spec.title);
         if (kind === 'collection') {
           const { data: c } = await supabase.from('collections').select('visibility').eq('id', id).maybeSingle();
           if (alive) setIsPrivate(c?.visibility === 'private');
         }
-        const canvas = await renderCard(data.spec);
-        const blob = await canvasToBlob(canvas);
-        if (alive) setImg({ uri: URL.createObjectURL(blob), blob, file: data.file, text: `${data.text}\n${data.link}`, link: data.link });
+        if (alive) setData(d);
       } catch {
         if (alive) setFailed(true);
       }
@@ -115,10 +115,32 @@ export default function ShareCardScreen() {
     };
   }, [kind, id, t]);
 
+  // Draw (again) when the data arrives or the person picks another layout.
+  useEffect(() => {
+    if (!data) return;
+    let alive = true;
+    setImg(null);
+    (async () => {
+      try {
+        const canvas = await renderCard(data.spec, layout);
+        const blob = await canvasToBlob(canvas);
+        if (alive) setImg({ uri: URL.createObjectURL(blob), blob, file: data.file, text: `${data.text}\n${data.link}`, link: data.link });
+      } catch {
+        if (alive) setFailed(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [data, layout]);
+
+  const coverCount = data?.spec.kind === 'collection' ? data.spec.covers.length : 0;
+  const layouts = kind === 'collection' ? CARD_LAYOUTS.filter((l) => l !== 'grid4' || coverCount > 4) : [];
+
   async function share() {
     if (!img) return;
     const r = await shareOrDownload(img.blob, img.file, img.text);
-    track('share_card', { kind, result: r });
+    track('share_card', { kind, result: r, ...(kind === 'collection' ? { layout } : {}) });
     if (r === 'downloaded') setNote(t('share.downloaded'));
   }
 
@@ -139,6 +161,22 @@ export default function ShareCardScreen() {
         subject={sending && (kind === 'collection' || kind === 'review') ? { kind, id, title, blockedReason: isPrivate ? t('send.privateCollection') : undefined } : null}
         onClose={() => setSending(false)}
       />
+      {layouts.length > 1 && !failed ? (
+        <View style={styles.layouts} accessibilityRole="radiogroup">
+          {layouts.map((l) => (
+            <Pressable
+              key={l}
+              testID={`layout-${l}`}
+              onPress={() => setLayout(l)}
+              style={[styles.layout, layout === l && styles.layoutOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: layout === l }}
+            >
+              <Text style={[styles.layoutText, layout === l && { color: colors.accentText }]}>{t(`share.layout_${l}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {Platform.OS !== 'web' ? (
         <Text style={type.body}>{t('share.webOnly')}</Text>
       ) : failed ? (
@@ -168,4 +206,8 @@ export default function ShareCardScreen() {
 const styles = StyleSheet.create({
   preview: { width: '100%', aspectRatio: 1080 / 1350, borderRadius: radius.md, backgroundColor: colors.surface, alignSelf: 'center', maxWidth: 460 },
   center: { alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  layouts: { flexDirection: 'row', gap: space.sm, justifyContent: 'center', flexWrap: 'wrap' },
+  layout: { paddingHorizontal: space.md, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
+  layoutOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  layoutText: { color: colors.text, fontWeight: '700', fontSize: 14 },
 });

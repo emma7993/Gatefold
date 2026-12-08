@@ -144,8 +144,15 @@ export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: num
   ctx.fill();
 }
 
-export async function renderCard(spec: CardSpec): Promise<HTMLCanvasElement> {
-  return spec.kind === 'review' ? renderReviewStory(spec) : renderFramed(spec);
+/** How a collection card looks: the full-bleed original, or the framed card with up to 9 or 4 covers. */
+export type CardLayout = 'classic' | 'grid9' | 'grid4';
+export const CARD_LAYOUTS: CardLayout[] = ['grid9', 'grid4', 'classic'];
+
+export async function renderCard(spec: CardSpec, layout: CardLayout = 'grid9'): Promise<HTMLCanvasElement> {
+  if (spec.kind === 'review') return renderReviewStory(spec);
+  if (layout === 'classic') return renderPost(spec);
+  if (layout === 'grid4') return renderFramed({ ...spec, covers: spec.covers.slice(0, 4) });
+  return renderFramed(spec);
 }
 
 /**
