@@ -176,12 +176,16 @@ async function renderFramed(spec: CardSpec, format: CardFormat = 'post'): Promis
   canvas.width = CARD_W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  const bg = ctx.createLinearGradient(0, 0, CARD_W * 0.6, H);
-  bg.addColorStop(0, '#FF5A36');
-  bg.addColorStop(0.38, '#8A2410');
-  bg.addColorStop(0.72, '#1A0A06');
-  bg.addColorStop(1, '#0B0B0C');
-  ctx.fillStyle = bg;
+  // Soft Gatefold glow: warm orange fading slowly into black.
+  ctx.fillStyle = colors.bg;
+  ctx.fillRect(0, 0, CARD_W, H);
+  const glow = ctx.createRadialGradient(CARD_W * 0.2, -H * 0.05, 0, CARD_W * 0.2, -H * 0.05, H * 1.05);
+  glow.addColorStop(0, 'rgba(240,96,60,0.95)');
+  glow.addColorStop(0.25, 'rgba(190,70,40,0.7)');
+  glow.addColorStop(0.5, 'rgba(110,38,22,0.42)');
+  glow.addColorStop(0.75, 'rgba(45,16,10,0.2)');
+  glow.addColorStop(1, 'rgba(11,11,12,0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CARD_W, H);
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
