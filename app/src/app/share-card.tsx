@@ -8,7 +8,7 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/auth/AuthProvider';
 import { SendToFriend } from '@/components/SendToFriend';
 import { Button, Screen } from '@/components/ui';
-import { canvasToBlob, cardSize, downloadBlob, publicUrl, CARD_LAYOUTS, renderCard, shareOrDownload, type CardLayout, type CardSpec } from '@/lib/shareCard';
+import { canvasToBlob, cardSize, downloadBlob, publicUrl, CARD_LAYOUTS, renderCard, shareOrDownload, type CardFormat, type CardLayout, type CardSpec } from '@/lib/shareCard';
 import { track } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/theme';
@@ -89,7 +89,8 @@ export default function ShareCardScreen() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [data, setData] = useState<Awaited<ReturnType<typeof load>>>(null);
   const [layout, setLayout] = useState<CardLayout>('grid9');
-  const size = cardSize(kind === 'review' ? 'review' : 'collection');
+  const [format, setFormat] = useState<CardFormat>('story');
+  const size = cardSize(kind === 'review' ? 'review' : 'collection', format);
   const ratio = size.w / size.h;
   const canSend = Boolean(session) && (kind === 'collection' || kind === 'review');
 
@@ -122,7 +123,7 @@ export default function ShareCardScreen() {
     setImg(null);
     (async () => {
       try {
-        const canvas = await renderCard(data.spec, layout);
+        const canvas = await renderCard(data.spec, layout, format);
         const blob = await canvasToBlob(canvas);
         if (alive) setImg({ uri: URL.createObjectURL(blob), blob, file: data.file, text: `${data.text}\n${data.link}`, link: data.link });
       } catch {
@@ -132,7 +133,7 @@ export default function ShareCardScreen() {
     return () => {
       alive = false;
     };
-  }, [data, layout]);
+  }, [data, layout, format]);
 
   const coverCount = data?.spec.kind === 'collection' ? data.spec.covers.length : 0;
   const layouts = kind === 'collection' ? CARD_LAYOUTS.filter((l) => l !== 'grid4' || coverCount > 4) : [];
@@ -140,7 +141,7 @@ export default function ShareCardScreen() {
   async function share() {
     if (!img) return;
     const r = await shareOrDownload(img.blob, img.file, img.text);
-    track('share_card', { kind, result: r, ...(kind === 'collection' ? { layout } : {}) });
+    track('share_card', { kind, result: r, ...(kind !== 'review' ? { format } : {}), ...(kind === 'collection' ? { layout } : {}) });
     if (r === 'downloaded') setNote(t('share.downloaded'));
   }
 
@@ -161,6 +162,22 @@ export default function ShareCardScreen() {
         subject={sending && (kind === 'collection' || kind === 'review') ? { kind, id, title, blockedReason: isPrivate ? t('send.privateCollection') : undefined } : null}
         onClose={() => setSending(false)}
       />
+      {kind !== 'review' && !failed ? (
+        <View style={styles.layouts} accessibilityRole="radiogroup">
+          {(['story', 'post'] as CardFormat[]).map((f) => (
+            <Pressable
+              key={f}
+              testID={`format-${f}`}
+              onPress={() => setFormat(f)}
+              style={[styles.layout, format === f && styles.layoutOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: format === f }}
+            >
+              <Text style={[styles.layoutText, format === f && { color: colors.accentText }]}>{t(`share.format_${f}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {layouts.length > 1 && !failed ? (
         <View style={styles.layouts} accessibilityRole="radiogroup">
           {layouts.map((l) => (
@@ -188,7 +205,7 @@ export default function ShareCardScreen() {
         </View>
       ) : (
         <>
-          <Image testID="share-preview" source={{ uri: img.uri }} style={[styles.preview, { aspectRatio: ratio, maxWidth: kind === 'review' ? 340 : 460 }]} resizeMode="contain" accessibilityLabel={t('share.title')} />
+          <Image testID="share-preview" source={{ uri: img.uri }} style={[styles.preview, { aspectRatio: ratio, maxWidth: kind === 'review' || format === 'story' ? 340 : 460 }]} resizeMode="contain" accessibilityLabel={t('share.title')} />
           <Button testID="share-image" label={t(`share.share_${kind}`)} onPress={share} icon={<Ionicons name="share-outline" size={18} color={colors.accentText} />} />
           <Button variant="secondary" label={t('share.download')} onPress={() => (downloadBlob(img.blob, img.file), setNote(t('share.downloaded')))} />
           {canSend ? (
@@ -196,7 +213,7 @@ export default function ShareCardScreen() {
           ) : null}
           <Button variant="ghost" label={t('share.copyLink')} onPress={copyLink} />
           {note ? <Text style={[type.small, { textAlign: 'center' }]}>{note}</Text> : null}
-          <Text style={[type.small, { textAlign: 'center' }]}>{kind === 'review' ? t('share.hintStory') : t('share.hint')}</Text>
+          <Text style={[type.small, { textAlign: 'center' }]}>{kind === 'review' || format === 'story' ? t('share.hintStory') : t('share.hint')}</Text>
         </>
       )}
     </Screen>

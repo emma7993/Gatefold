@@ -16,9 +16,12 @@ export type CardSpec =
   | { kind: 'review'; kicker: string; title: string; subtitle: string; cover: CardCover; rating: number | null; body: string; footer: string; byline?: string };
 
 /** Size of a card: reviews are stories (9:16), the rest 4:5 posts. */
-export function cardSize(kind: CardSpec['kind']) {
-  return kind === 'review' ? { w: STORY_W, h: STORY_H } : { w: CARD_W, h: CARD_H };
+export function cardSize(kind: CardSpec['kind'], format: CardFormat = 'post') {
+  return kind === 'review' || format === 'story' ? { w: STORY_W, h: STORY_H } : { w: CARD_W, h: CARD_H };
 }
+
+/** Post (4:5, feed) or story (9:16): in a story the background fills the whole screen. */
+export type CardFormat = 'story' | 'post';
 export const STORY_W = 1080;
 export const STORY_H = 1920;
 
@@ -148,49 +151,53 @@ export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, s: num
 export type CardLayout = 'classic' | 'grid9' | 'grid4';
 export const CARD_LAYOUTS: CardLayout[] = ['grid9', 'grid4', 'classic'];
 
-export async function renderCard(spec: CardSpec, layout: CardLayout = 'grid9'): Promise<HTMLCanvasElement> {
+export async function renderCard(spec: CardSpec, layout: CardLayout = 'grid9', format: CardFormat = 'post'): Promise<HTMLCanvasElement> {
   if (spec.kind === 'review') return renderReviewStory(spec);
-  if (layout === 'classic') return renderPost(spec);
-  if (layout === 'grid4') return renderFramed({ ...spec, covers: spec.covers.slice(0, 4) });
-  return renderFramed(spec);
+  if (layout === 'classic') return format === 'story' ? renderPost(spec, { h: STORY_H, center: true }) : renderPost(spec);
+  if (layout === 'grid4') return renderFramed({ ...spec, covers: spec.covers.slice(0, 4) }, format);
+  return renderFramed(spec, format);
 }
 
 /**
  * Collections and Top 4: the card floats on a black-to-orange Gatefold
  * gradient, with rounded corners, and the brand sits outside it.
  */
-async function renderFramed(spec: CardSpec): Promise<HTMLCanvasElement> {
+async function renderFramed(spec: CardSpec, format: CardFormat = 'post'): Promise<HTMLCanvasElement> {
   const m = 36;
   const footerH = 120;
   const cw = CARD_W - m * 2;
   const ch = CARD_H - m - footerH;
+  const H = format === 'story' ? STORY_H : CARD_H;
+  // In a story the card and the brand under it sit in the middle of one
+  // continuous gradient (no second background around the image).
+  const top = format === 'story' ? Math.round((H - ch - footerH) / 2) : m;
   const inner = await renderPost(spec, { w: cw, h: ch, footer: false });
   const canvas = document.createElement('canvas');
   canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  const bg = ctx.createLinearGradient(0, 0, CARD_W * 0.6, CARD_H);
+  const bg = ctx.createLinearGradient(0, 0, CARD_W * 0.6, H);
   bg.addColorStop(0, '#FF5A36');
   bg.addColorStop(0.38, '#8A2410');
   bg.addColorStop(0.72, '#1A0A06');
   bg.addColorStop(1, '#0B0B0C');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.fillRect(0, 0, CARD_W, H);
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 50;
   ctx.shadowOffsetY = 18;
   ctx.fillStyle = colors.bg;
-  roundRect(ctx, m, m, cw, ch, 48);
+  roundRect(ctx, m, top, cw, ch, 48);
   ctx.fill();
   ctx.restore();
   ctx.save();
-  roundRect(ctx, m, m, cw, ch, 48);
+  roundRect(ctx, m, top, cw, ch, 48);
   ctx.clip();
-  ctx.drawImage(inner, m, m);
+  ctx.drawImage(inner, m, top);
   ctx.restore();
   // Brand, outside the card.
-  const fy = CARD_H - footerH + 30;
+  const fy = top + ch + 30;
   logo(ctx, m + 16, fy, 50);
   ctx.font = `800 38px ${FONT}`;
   ctx.fillStyle = colors.text;
@@ -204,7 +211,7 @@ async function renderFramed(spec: CardSpec): Promise<HTMLCanvasElement> {
 }
 
 /** The post-size card (4:5): collections, Top 4 and the review card inside the story. */
-async function renderPost(spec: CardSpec, opts: { w?: number; h?: number; footer?: boolean } = {}): Promise<HTMLCanvasElement> {
+async function renderPost(spec: CardSpec, opts: { w?: number; h?: number; footer?: boolean; center?: boolean } = {}): Promise<HTMLCanvasElement> {
   const CW = opts.w ?? CARD_W;
   const CH = opts.h ?? CARD_H;
   const withFooter = opts.footer ?? true;
@@ -279,9 +286,11 @@ async function renderPost(spec: CardSpec, opts: { w?: number; h?: number; footer
     const s = Math.min((inner - gap * (cols - 1)) / cols, (area - gap * (rows - 1)) / rows);
     const gridW = s * cols + gap * (cols - 1);
     const x0 = PAD + (inner - gridW) / 2;
+    const gridH = s * rows + gap * (rows - 1);
+    const y0 = opts.center ? y + Math.max(0, (area - gridH) / 2) : y;
     images.slice(0, cols * cols).forEach((img, i) => {
       const cx = x0 + (i % cols) * (s + gap);
-      const cy = y + Math.floor(i / cols) * (s + gap);
+      const cy = y0 + Math.floor(i / cols) * (s + gap);
       drawCover(ctx, img, cx, cy, s);
       if (spec.kind === 'top4' || (spec.kind === 'collection' && spec.ranked)) badge(ctx, i + 1, cx, cy, s);
     });

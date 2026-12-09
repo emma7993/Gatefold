@@ -499,6 +499,8 @@ const es = {
     layout_grid9: '9 portadas',
     layout_grid4: '4 portadas',
     layout_classic: 'Clásica',
+    format_story: 'Historia',
+    format_post: 'Publicación',
     shareImage: 'Compartir imagen',
     download: 'Descargar imagen',
     copyLink: 'Copiar enlace',

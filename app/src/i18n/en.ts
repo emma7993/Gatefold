@@ -493,6 +493,8 @@ const en: Strings = {
     layout_grid9: '9 covers',
     layout_grid4: '4 covers',
     layout_classic: 'Classic',
+    format_story: 'Story',
+    format_post: 'Post',
     shareImage: 'Share image',
     download: 'Download image',
     copyLink: 'Copy link',
