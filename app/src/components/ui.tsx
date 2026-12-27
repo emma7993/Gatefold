@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -80,10 +81,22 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
 }
 
 export function Field({ label, hint, error, ...props }: TextInputProps & { label?: string; hint?: string; error?: string | null }) {
+  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  // Native multiline inputs grow with their text on their own; on the web a
+  // textarea keeps its height and scrolls, so size it to its content.
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || !props.multiline) return;
+    const el = ref.current as unknown as HTMLTextAreaElement | null;
+    if (!el?.style) return;
+    el.style.height = 'auto';
+    const borders = el.offsetHeight - el.clientHeight;
+    el.style.height = `${el.scrollHeight + borders}px`;
+  }, [props.multiline, props.value]);
   return (
     <View style={{ gap: space.xs }}>
       {label ? <Text style={type.label}>{label}</Text> : null}
       <TextInput
+        ref={ref}
         placeholderTextColor={colors.textFaint}
         selectionColor={colors.accent}
         {...props}

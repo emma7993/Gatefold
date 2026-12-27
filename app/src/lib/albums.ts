@@ -17,8 +17,23 @@ export async function ensureAlbumId(album: AlbumRef): Promise<string | null> {
   return data.id;
 }
 
-/** Open an album page (importing it first if needed). */
-export async function openAlbum(album: AlbumRef): Promise<string | null> {
+export type AlbumPreview = { title?: string | null; artist_credit?: string | null; cover_url?: string | null; cover_thumb_url?: string | null };
+
+/**
+ * Open an album page. A Deezer album not in our catalog yet opens right away
+ * (as `dz-<id>`, with what we already know as a preview) and is imported by
+ * the page itself; a MusicBrainz one is imported first.
+ */
+export async function openAlbum(album: AlbumRef & AlbumPreview): Promise<string | null> {
+  if (!album.id && album.deezer_id) {
+    const params: Record<string, string> = { id: `dz-${album.deezer_id}` };
+    if (album.title) params.title = album.title;
+    if (album.artist_credit) params.artist = album.artist_credit;
+    const cover = album.cover_url ?? album.cover_thumb_url;
+    if (cover) params.cover = cover;
+    router.push({ pathname: '/album/[id]', params: params as { id: string } });
+    return params.id;
+  }
   const id = await ensureAlbumId(album);
   if (id) router.push({ pathname: '/album/[id]', params: { id } });
   return id;

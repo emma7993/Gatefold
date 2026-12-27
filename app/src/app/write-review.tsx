@@ -125,7 +125,7 @@ export default function WriteReview() {
             </View>
 
             <View style={{ gap: space.sm }}>
-              <Field testID="write-review-input" label={t('log.review')} value={review} onChangeText={setReview} placeholder={t('log.reviewPlaceholder')} multiline maxLength={10000} />
+              <Field testID="write-review-input" label={t('log.review')} value={review} onChangeText={setReview} placeholder={t('log.reviewPlaceholder')} multiline maxLength={10000} style={{ minHeight: 160 }} />
               <MentionSuggestions text={review} onPick={setReview} />
             </View>
 

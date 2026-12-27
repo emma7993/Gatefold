@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform as RNPlatform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -14,6 +14,7 @@ import { publicUrl } from '@/lib/shareCard';
 import { shareLink } from '@/lib/shareLink';
 import { Stars, StarsInput } from '@/components/Stars';
 import { Button, EmptyState, Screen } from '@/components/ui';
+import { ensureAlbumId } from '@/lib/albums';
 import { friendlyError } from '@/lib/errors';
 import { linksFor, openExternal } from '@/lib/platforms';
 import { supabase } from '@/lib/supabase';
@@ -24,12 +25,31 @@ const native = RNPlatform.OS !== 'web';
 
 export default function AlbumScreen() {
   const { t } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `dz-<deezer id>` opens straight from search while the album is imported;
+  // title/artist/cover are a preview shown until it lands.
+  const { id: routeId, title: previewTitle, artist: previewArtist, cover: previewCover } = useLocalSearchParams<{ id: string; title?: string; artist?: string; cover?: string }>();
+  const pendingDeezer = routeId?.startsWith('dz-') ? Number(routeId.slice(3)) : null;
+  const [id, setId] = useState<string | null>(pendingDeezer ? null : routeId);
   const { profile, session } = useAuth();
   const me = session?.user.id;
   const { width } = useWindowDimensions();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
   const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    if (!pendingDeezer) {
+      setId(routeId);
+      return;
+    }
+    let live = true;
+    ensureAlbumId({ deezer_id: pendingDeezer }).then((real) => {
+      if (!live) return;
+      if (real) setId(real);
+      else setMissing(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [routeId, pendingDeezer]);
   const [open, setOpen] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
   const [myRating, setMyRating] = useState<number | null>(null);
@@ -52,18 +72,14 @@ export default function AlbumScreen() {
 
   // Reload whenever the screen comes back into focus (e.g. after logging a listen).
   const load = useCallback(async () => {
-    const { data } = await supabase
+    if (!id) return;
+    // The album, its reviews and my state don't depend on each other: ask at once.
+    const albumQ = supabase
       .from('albums')
       .select('*, album_links(platform, url, source, is_search_fallback), album_stats(*), album_artists(position, artist:artists(mbid, deezer_id, name))')
       .eq('id', id)
       .maybeSingle<AlbumDetail>();
-    if (!data) {
-      setMissing(true);
-      return;
-    }
-    setAlbum(data);
-
-    const { data: revs } = await supabase
+    const reviewsQ = supabase
       .from('reviews')
       .select('id, body, likes_count, comments_count, created_at, author:profiles!reviews_user_id_fkey(username, display_name, avatar_url), listen:listens(rating, listened_on, is_relisten)')
       .eq('album_id', id)
@@ -71,12 +87,22 @@ export default function AlbumScreen() {
       .order('created_at', { ascending: false })
       .limit(10)
       .returns<ReviewRow[]>();
+    const stateQ = me ? supabase.rpc('album_state', { p_album_id: id }) : null;
+
+    const { data } = await albumQ;
+    if (!data) {
+      setMissing(true);
+      return;
+    }
+    setAlbum(data);
+
+    const { data: revs } = await reviewsQ;
     setReviews(revs ?? []);
 
-    if (me) {
+    if (me && stateQ) {
       const ids = (revs ?? []).map((r) => r.id);
       const [{ data: st }, { data: likes }] = await Promise.all([
-        supabase.rpc('album_state', { p_album_id: id }),
+        stateQ,
         ids.length ? supabase.from('review_likes').select('review_id').eq('user_id', me).in('review_id', ids) : Promise.resolve({ data: [] as { review_id: string }[] }),
       ]);
       const state = st as {
@@ -165,9 +191,21 @@ export default function AlbumScreen() {
 
   if (missing) return <Screen><EmptyState title={t('album.notFound')} /></Screen>;
   if (!album) {
+    const P = Math.round(Math.min(150, Math.floor((width - 32) / 2.5)) * 1.55);
     return (
-      <Screen>
-        <ActivityIndicator color={colors.accent} style={{ marginTop: space.xxl }} />
+      <Screen scroll style={{ gap: space.xl }}>
+        {previewTitle ? (
+          <View style={{ gap: space.lg }} testID="album-preview">
+            <View style={{ alignItems: 'center' }}>
+              <Cover uri={previewCover ?? null} size={P} radius={3} label={previewTitle} />
+            </View>
+            <View style={{ gap: space.xs }}>
+              <Text style={[type.display, { fontSize: 28 }]}>{previewTitle}</Text>
+              {previewArtist ? <Text style={[type.body, { color: colors.accent, fontWeight: '600', fontSize: 17 }]}>{previewArtist}</Text> : null}
+            </View>
+          </View>
+        ) : null}
+        <ActivityIndicator color={colors.accent} style={{ marginTop: previewTitle ? 0 : space.xxl }} />
       </Screen>
     );
   }

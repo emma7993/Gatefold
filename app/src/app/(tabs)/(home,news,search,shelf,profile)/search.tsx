@@ -9,7 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { Cover } from '@/components/Cover';
 import { CoverWall } from '@/components/CoverWall';
 import { Screen } from '@/components/ui';
-import { albumKey, openAlbum, type AlbumRef } from '@/lib/albums';
+import { albumKey, openAlbum, type AlbumPreview, type AlbumRef } from '@/lib/albums';
 import { track } from '@/lib/analytics';
 import { supabase } from '@/lib/supabase';
 import type { ArtistHit, Profile, SearchAll, SearchResult, TrackHit } from '@/lib/types';
@@ -82,7 +82,7 @@ export default function Search() {
   }, [q]);
 
   const open = useCallback(
-    async (ref: AlbumRef) => {
+    async (ref: AlbumRef & AlbumPreview) => {
       const key = albumKey(ref);
       setOpening(key);
       setError(null);
@@ -112,7 +112,7 @@ export default function Search() {
   const trackRow = (tr: TrackHit) => (
     <Row
       key={`t${tr.deezer_id}`}
-      onPress={() => open({ deezer_id: tr.album.deezer_id })}
+      onPress={() => open({ deezer_id: tr.album.deezer_id, title: tr.album.title, artist_credit: tr.artist, cover_thumb_url: tr.album.cover_thumb_url })}
       loading={opening === `dz${tr.album.deezer_id}`}
       left={<Cover uri={tr.album.cover_thumb_url} size={52} />}
       title={tr.title}
